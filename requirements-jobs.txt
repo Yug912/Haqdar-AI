@@ -1,0 +1,2 @@
+# Scheduled jobs only (GitHub Actions), kept out of the API bundle (Vercel size limit).
+pywebpush>=2.0

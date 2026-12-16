@@ -185,7 +185,10 @@ class Agent:
                 yield {"type": "token", "text": pieces[0]}
             else:
                 pieces = []
-                for piece in answer_mod.stream_generate(ask, res.hits, lang, res.top_score, threshold,
+                # Give the model the English rewrite too: flash-lite often can't read romanised Tamil / Bengali
+                # etc. and then refuses although the sources answer the question.
+                question = f"{ask}\n(English meaning: {alt})" if alt and lang not in ("en", "hi", "hinglish") else ask
+                for piece in answer_mod.stream_generate(question, res.hits, lang, res.top_score, threshold,
                                                         verdict_dicts, prof, llm=self.llm):
                     pieces.append(piece)
                     yield {"type": "token", "text": piece}
@@ -239,7 +242,7 @@ class Agent:
                                     "chunk_id": h.chunk_id} for h in res.hits]},
             "timings_ms": timings, "cached": False, "trace_id": trace.id,
         }
-        if self.cfg.use_cache:
+        if self.cfg.use_cache and not ans.refused:   # a refusal (often a rate-limit moment) must not stick
             self.cache.set(ckey, {k: v for k, v in payload.items() if k not in ("session_id", "trace_id")},
                            ttl=self.settings.cache_ttl_seconds)
         self._save(session_id, prof, history, ask, payload, asked, lang)

@@ -1,3 +1,4 @@
 -r requirements.txt
+-r requirements-jobs.txt
 pytest>=8.0
 locust>=2.24

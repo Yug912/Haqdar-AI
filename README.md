@@ -168,7 +168,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/eligibility/batch` | helper mode for CSC / NGO workers: up to 100 profiles (`ref` = row number, never a name) |
 | POST | `/batches` | saved helper batch: `{rows: [{ref, group?, profile}], label}` → `{id, totals}` (₹ and counts overall and per group; rows keep the worker's reference only, never a name; deleted after 30 days) |
 | GET | `/batches/{id}` | results per beneficiary + totals |
-| GET | `/batches/{id}/pdf` | one A4 page per beneficiary: eligible schemes, amounts, documents, deadline, official link as a QR code (English; the built-in PDF font has no Indian scripts) |
+| GET | `/batches/{id}/pdf` | one A4 page per beneficiary: eligible schemes, amounts, documents, deadline, official link as a QR code (English: the PDF uses the built-in Helvetica, which has no Indian scripts) |
 | POST | `/grievance` | `{slug, issue: rejected / delayed / not_paid / other, details?, lang}` -> common reasons + a CPGRAMS-ready letter |
 | POST | `/documents/check` | multipart `image` (JPEG / PNG / PDF, ≤ 5 MB), `slug`, `doc_name`, `lang` → `{ok, doc_type, issue_date?, expiry_date?, problems[{code, message}], advice}`: wrong type, expired, income certificate older than 12 months, unreadable, not on the scheme's list. The image is read by Gemini Vision in memory and never written to disk, database, cache, logs or traces |
 | POST | `/alerts/subscribe` | `{channel: whatsapp \| push, endpoint, profile, lang}` → `{id}`. Push: the browser's PushSubscription JSON. WhatsApp: the number, stored only as an HMAC |

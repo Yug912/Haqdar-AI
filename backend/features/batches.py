@@ -8,7 +8,6 @@ Rows keep the worker's own reference and group only, never a name. Batches are d
 """
 from __future__ import annotations
 
-import io
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -85,65 +84,57 @@ def _latin(text: Any) -> str:
     return t.encode("latin-1", "ignore").decode("latin-1")
 
 
-def _qr_png(url: str) -> bytes:
-    import segno
-    buf = io.BytesIO()
-    segno.make(url, error="m").save(buf, kind="png", scale=4, border=1)
-    return buf.getvalue()
-
-
 def pdf(batch: Dict[str, Any]) -> bytes:
-    from fpdf import FPDF
+    """One A4 page per beneficiary (more if the list is long): schemes, amounts, documents, deadline, QR + link."""
+    from backend.features.pdfdoc import Document, wrap
 
-    class Doc(FPDF):
-        def footer(self):
-            self.set_y(-16)
-            self.set_font("Helvetica", "I", 7.5)
-            self.set_text_color(110, 110, 110)
-            self.multi_cell(0, 3.6, _latin("Unofficial assistant. Final eligibility is decided by the department; "
-                                           "apply via the official link. Data: myScheme.gov.in, Govt. of India."))
-            self.set_text_color(0, 0, 0)
-
-    doc = Doc(format="A4", unit="mm")
-    doc.set_auto_page_break(auto=True, margin=22)
-    doc.set_title(_latin(f"Haqdar AI - {batch.get('label') or 'batch'}"))
+    left, right, bottom = 45.0, 550.0, 790.0
+    qr_size, text_w = 66.0, 550.0 - 45.0 - 76.0
+    doc = Document(_latin(f"Haqdar AI - {batch.get('label') or 'batch'}"))
     title = _latin(batch.get("label") or "Helper batch")
-    for r in batch["results"] or [{"ref": "-", "group": None, "eligible": [], "money": {"eligible_total": 0},
-                                   "counts": {"eligible": 0, "maybe": 0}, "maybe": []}]:
-        doc.add_page()
-        doc.set_font("Helvetica", "B", 15)
+    made = str(batch.get("created_at") or "")[:10]
+    footer = _latin("Unofficial assistant. Final eligibility is decided by the department; apply via the official "
+                    "link. Data: myScheme.gov.in, Govt. of India.")
+
+    def new_page():
+        p = doc.page()
+        p.text(left, 815, footer, 7.5, "F3", (0.43, 0.43, 0.43))
+        return p
+    empty = {"ref": "-", "group": None, "eligible": [], "money": {"eligible_total": 0},
+             "counts": {"eligible": 0, "maybe": 0}}
+    for r in batch["results"] or [empty]:
+        page = new_page()
         head = f"Beneficiary {r['ref']}" + (f"  ({r['group']})" if r.get("group") else "")
-        doc.cell(0, 9, _latin(head), new_x="LMARGIN", new_y="NEXT")
-        doc.set_font("Helvetica", "", 9)
-        doc.set_text_color(90, 90, 90)
-        made = str(batch.get("created_at") or "")[:10]
-        doc.cell(0, 5, _latin(f"{title} - {made} - Eligible: {r['counts']['eligible']}, maybe: {r['counts']['maybe']}"
-                              f" - Estimated yearly benefit: Rs {r['money']['eligible_total']:,}"),
-                 new_x="LMARGIN", new_y="NEXT")
-        doc.set_text_color(0, 0, 0)
-        doc.ln(3)
+        page.text(left, 60, _latin(head), 16, "F2")
+        page.text(left, 78, _latin(f"{title} - {made} - Eligible: {r['counts']['eligible']}, maybe: "
+                                   f"{r['counts']['maybe']} - Estimated yearly benefit: Rs {r['money']['eligible_total']:,}"),
+                  9, "F1", (0.35, 0.35, 0.35))
+        y = 104.0
         if not r["eligible"]:
-            doc.set_font("Helvetica", "", 11)
-            doc.multi_cell(0, 6, _latin("No scheme confirmed yet. Add more details (income, category, BPL, work) "
-                                        "and check again."), new_x="LMARGIN", new_y="NEXT")
-        for s in r["eligible"][:8]:
-            if doc.get_y() > 250:
-                doc.add_page()
-            y0 = doc.get_y()
-            if s.get("source_url"):
-                doc.image(io.BytesIO(_qr_png(s["source_url"])), x=doc.w - doc.r_margin - 24, y=y0, w=24, h=24)
-            doc.set_font("Helvetica", "B", 11)
+            page.text(left, y, _latin("No scheme confirmed yet. Add more details (income, category, BPL, work) and "
+                                      "check again."), 11)
+        for s in r["eligible"][:12]:
             amt = f"  (about Rs {int(s['benefit_amount']):,}/year)" if s.get("benefit_amount") else ""
-            doc.multi_cell(doc.w - doc.l_margin - doc.r_margin - 28, 6, _latin(f"{s['name']}{amt}"),
-                           new_x="LMARGIN", new_y="NEXT")
-            doc.set_font("Helvetica", "", 9)
-            if s.get("closes_on"):
-                doc.cell(0, 5, _latin(f"Apply before {s['closes_on']}"), new_x="LMARGIN", new_y="NEXT")
+            name_lines = wrap(_latin(f"{s['name']}{amt}"), 11, text_w, bold=True)
             docs = ", ".join((s.get("documents_required") or [])[:8]) or "see the official page"
-            doc.multi_cell(doc.w - doc.l_margin - doc.r_margin - 28, 5, _latin(f"Documents: {docs}"),
-                           new_x="LMARGIN", new_y="NEXT")
-            doc.set_text_color(40, 70, 160)
-            doc.cell(0, 5, _latin(s.get("source_url") or ""), new_x="LMARGIN", new_y="NEXT")
-            doc.set_text_color(0, 0, 0)
-            doc.set_y(max(doc.get_y(), y0 + 26))
-    return bytes(doc.output())
+            doc_lines = wrap(_latin(f"Documents: {docs}"), 9, text_w)
+            extra = [_latin(f"Apply before {s['closes_on']}")] if s.get("closes_on") else []
+            height = max(qr_size + 8, 14 * len(name_lines) + 12 * (len(doc_lines) + len(extra) + 1) + 10)
+            if y + height > bottom:
+                page = new_page()
+                y = 60.0
+            if s.get("source_url"):
+                page.qr(right - qr_size, y - 10, qr_size, s["source_url"])
+            ty = y
+            for line in name_lines:
+                page.text(left, ty, line, 11, "F2")
+                ty += 14
+            for line in extra + doc_lines:
+                page.text(left, ty, line, 9)
+                ty += 12
+            if s.get("source_url"):
+                url = _latin(s["source_url"])
+                page.text(left, ty, url, 9, "F1", (0.16, 0.27, 0.63))
+                page.link(left, ty - 9, min(text_w, 4.6 * len(url)), 11, url)
+            y += height
+    return doc.output()

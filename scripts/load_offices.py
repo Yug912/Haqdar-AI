@@ -20,7 +20,7 @@ import json
 import os
 import sys
 import time
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -38,33 +38,45 @@ ATTRIBUTION = "Source: Local Government Directory (LGD), Ministry of Panchayati 
 
 
 def pages(resource: str, key: str, filters: Optional[Dict[str, str]] = None, log=print,
-          client: Optional[httpx.Client] = None) -> Iterator[Dict[str, Any]]:
+          client: Optional[httpx.Client] = None, checkpoint: str = "") -> List[Dict[str, Any]]:
+    """Every record of a data.gov.in resource. With `checkpoint`, rows fetched so far are kept in that file and a
+    rerun continues from there (the demo key gets throttled every few thousand rows)."""
     # data.gov.in stalls requests that carry the default "python-httpx" User-Agent
     client = client or httpx.Client(timeout=60.0, headers={"User-Agent": "Mozilla/5.0 (compatible; offices-loader)"})
     size = 10 if key == DEMO_KEY else 1000
     params = {"api-key": key, "format": "json", "limit": size}
     params.update({f"filters[{k}]": v for k, v in (filters or {}).items()})
-    offset, total = 0, None
-    while total is None or offset < total:
-        for attempt in range(5):
+    rows: List[Dict[str, Any]] = []
+    if checkpoint and os.path.exists(checkpoint):
+        with open(checkpoint, encoding="utf-8") as fh:
+            rows = json.load(fh)
+        log(f"  {resource[:8]}: resuming at {len(rows)}")
+    total = None
+    while total is None or len(rows) < total:
+        for attempt in range(10):
             try:
-                r = client.get(API + resource, params={**params, "offset": offset})
+                r = client.get(API + resource, params={**params, "offset": len(rows)})
                 r.raise_for_status()
                 data = r.json()
                 break
             except (httpx.HTTPError, ValueError):
-                time.sleep(2 * (attempt + 1))
+                time.sleep(min(5 * 2 ** attempt, 120))
         else:
-            raise RuntimeError(f"data.gov.in kept failing at offset {offset}")
+            raise RuntimeError(f"data.gov.in kept failing at offset {len(rows)} (rerun to resume)")
         total = int(data.get("total") or 0)
-        rows = data.get("records") or []
-        if not rows:
+        got = data.get("records") or []
+        if not got:
             break
-        yield from rows
-        offset += len(rows)
-        if offset % 1000 < size:
-            log(f"  {resource[:8]}: {offset}/{total}")
-        time.sleep(0.2)
+        rows.extend(got)
+        if checkpoint and len(rows) % 500 < size:
+            with open(checkpoint, "w", encoding="utf-8") as fh:
+                json.dump(rows, fh)
+            log(f"  {resource[:8]}: {len(rows)}/{total}")
+        time.sleep(0.3)
+    if checkpoint:
+        with open(checkpoint, "w", encoding="utf-8") as fh:
+            json.dump(rows, fh)
+    return rows
 
 
 def _s(v: Any) -> str:
@@ -102,16 +114,20 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dump", default="", help="save the office rows to this JSON file")
     ap.add_argument("--from-json", default="", help="load rows from a previous --dump instead of fetching")
+    ap.add_argument("--cache-dir", default="data/lgd", help="raw pages kept here; a rerun resumes")
     args = ap.parse_args()
     if args.from_json:
         with open(args.from_json, encoding="utf-8") as fh:
             rows = json.load(fh)
     else:
         key = os.environ.get("DATA_GOV_IN_API_KEY") or DEMO_KEY
+        cache = args.cache_dir
+        os.makedirs(cache, exist_ok=True)
         print("fetching sub-districts ...")
-        subs = list(pages(SUBDISTRICTS, key))
+        subs = pages(SUBDISTRICTS, key, checkpoint=os.path.join(cache, "lgd_subdistricts.json"))
         print("fetching block panchayats ...")
-        bodies = list(pages(LOCAL_BODIES, key, {"localBodyTypeCode": "2"}))
+        bodies = pages(LOCAL_BODIES, key, {"localBodyTypeCode": "2"},
+                       checkpoint=os.path.join(cache, "lgd_block_panchayats.json"))
         rows = build_rows(subs, bodies)
     if args.dump:
         with open(args.dump, "w", encoding="utf-8") as fh:

@@ -123,7 +123,9 @@ class E5Embedder(Embedder):
         if prefer_local and self._model is None:
             try:
                 self._onnx = OnnxE5()
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                import logging
+                logging.getLogger(__name__).warning("e5 onnx backend unavailable: %r", exc)
                 self._onnx = None
         if self._model is None and self._onnx is None and not self.url:
             raise RuntimeError("E5Embedder needs sentence-transformers, onnxruntime + tokenizers, or EMBED_URL")

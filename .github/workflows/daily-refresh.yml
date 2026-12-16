@@ -84,7 +84,7 @@ jobs:
       - name: Install (CPU torch + sentence-transformers for e5)
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt -r ingest/requirements.txt "sentence-transformers>=3.0"
+          pip install -r requirements.txt -r requirements-jobs.txt -r ingest/requirements.txt "sentence-transformers>=3.0"
       - name: Cache the e5 model
         uses: actions/cache@v4
         with:
@@ -135,7 +135,7 @@ jobs:
       - name: Install (CPU torch + sentence-transformers for e5)
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt -r ingest/requirements.txt "sentence-transformers>=3.0"
+          pip install -r requirements.txt -r requirements-jobs.txt -r ingest/requirements.txt "sentence-transformers>=3.0"
       - name: Cache the e5 model
         uses: actions/cache@v4
         with:

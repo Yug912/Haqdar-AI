@@ -175,3 +175,13 @@ def test_unconverted_bigha_leaves_land_scheme_maybe():
     scheme = {"id": 1, "slug": "s", "name": "Small farmer", "criteria": {"land_acres": {"max": 5}}}
     v = evaluate(profile_mod.extract_profile("UP ka kisan, 5 bigha"), [scheme])[0]
     assert v.verdict == "maybe" and "land_acres" in v.missing
+
+
+def test_refusals_are_not_cached(store):
+    """A refusal (e.g. while the LLM was rate-limited) must not stick for every later user."""
+    from backend.agent.flow import Agent, AgentConfig
+    from backend.core.cache import get_cache
+    agent = Agent(AgentConfig(use_cache=True))
+    final = agent.run("What is the PM Gold Coin Yojana?", None, "en")
+    assert final["answer"]["refused"] is True
+    assert not any(k.startswith("haqdar:answer:") for k in get_cache()._data)
