@@ -198,3 +198,12 @@ def test_llm_reranker_tolerates_reply_shapes():
     assert parse_scores([{"index": 1, "score": 10}, {"index": 0, "score": 2}], 2) == [0.2, 1.0]
     assert parse_scores([1, 2, 3], 2) == [0.1, 0.2]          # one extra item: ignored
     assert parse_scores([1], 2) is None and parse_scores("x", 1) is None and parse_scores([None], 1) is None
+
+
+def test_transaction_pooler_detection(monkeypatch):
+    from backend.rag.store import transaction_pooler
+    monkeypatch.delenv("DB_TRANSACTION_POOLER", raising=False)
+    assert transaction_pooler("postgresql://u:p@aws-0-ap-south-1.pooler.supabase.com:6543/postgres")
+    assert not transaction_pooler("postgresql://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres")
+    monkeypatch.setenv("DB_TRANSACTION_POOLER", "1")
+    assert transaction_pooler("postgresql://u:p@db.example:5432/x")

@@ -298,6 +298,34 @@ Load test (Day 6): `locust -f loadtest/locustfile.py --host <api> --users 50 --s
 then `python -m loadtest.report --api <api>` prints p50/p95/p99 per endpoint and cost per 1,000 queries from
 `/metrics`.
 
+**Load test on the live API** (16 Dec 2026; 50 users, 5 minutes, one laptop in India → Vercel `bom1` → Supabase;
+no `/chat`, hybrid search, so no Gemini quota was used; times in ms, failures include 429s):
+
+| Endpoint | Requests | Failures | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| POST /eligibility | 469 | 368 (347 × 429, 21 × 500) | 510 | 14,000 | 31,000 |
+| POST /search (hybrid) | 240 | 199 (185 × 429, 14 × 500) | 510 | 31,000 | 35,000 |
+| GET /schemes/{slug} | 357 | 41 | 1,400 | 30,000 | 31,000 |
+| GET /schemes/{slug}/reminder.ics | 140 | 13 | 1,400 | 30,000 | 30,000 |
+| GET /offices | 211 | 2 | 540 | 870 | 11,000 |
+| POST /check | 118 | 16 | 6,000 | 34,000 | 58,000 |
+| GET /coverage | 123 | 12 | 290 | 30,000 | 30,000 |
+| GET /health | 128 | 0 | 1,400 | 30,000 | 31,000 |
+| All | 1,786 | 651 | 970 | 30,000 | 32,000 |
+
+What it shows: the **median** request is under 1.5 s, but the tail sits at 30 s. That is the database pool timeout:
+every Vercel instance opens its own connections and Supabase's **session** pooler (port 5432) caps them, so under
+load requests queue for 30 s and 119 failed with `PoolTimeout`. The fix is Supabase's **transaction** pooler
+(port 6543), which the store now supports (prepared statements are switched off automatically for `:6543` or
+`DB_TRANSACTION_POOLER=1`; checked against Supabase). The 532 × 429 are the per-IP limiter doing its job: all 50
+simulated users share one IP, and `/eligibility` + `/search` allow 30 POSTs per IP per minute.
+
+**Cost per 1,000 queries**: ₹0 on the free tiers. At paid Gemini prices (the placeholders in
+[backend/core/usage.py](backend/core/usage.py): $0.30 / $2.50 per 1M input / output tokens), the Gemini eval's
+410 queries (100 questions × 3 retrieval setups + 40 full answers with rewrite, rerank, answer, self-check and
+judge) used 349 LLM calls, 451,647 input and 15,233 output tokens: **$0.43 per 1,000 queries**, about ₹36. Embeddings
+cost nothing (self-hosted e5). A full chat answer is most of that; retrieval-only calls are cheaper.
+
 ---
 
 ## Alerts

@@ -171,6 +171,11 @@ class Store:
         raise NotImplementedError
 
 
+def transaction_pooler(dsn: str) -> bool:
+    """True for a PgBouncer-style transaction pooler: Supabase's port 6543, or DB_TRANSACTION_POOLER=1."""
+    return os.environ.get("DB_TRANSACTION_POOLER") == "1" or bool(re.search(r":6543(/|$|\?)", dsn or ""))
+
+
 def _check_record(table: str, row: Dict[str, Any]) -> Dict[str, Any]:
     cols = RECORD_TABLES.get(table)
     if cols is None:
@@ -468,9 +473,13 @@ class PgStore(Store):
         self.col, self.vtype = column, self.VECTOR_COLUMNS[column]
         # Free-tier Postgres drops idle SSL connections: validate each connection on checkout (a dead one is
         # replaced instead of failing the request), keep TCP alive, and recycle connections every 10 minutes.
-        self.pool = ConnectionPool(dsn, min_size=min_size, max_size=max_size,
-                                   kwargs={"row_factory": dict_row, "keepalives": 1, "keepalives_idle": 30,
-                                           "keepalives_interval": 10, "keepalives_count": 3},
+        kwargs: Dict[str, Any] = {"row_factory": dict_row, "keepalives": 1, "keepalives_idle": 30,
+                                  "keepalives_interval": 10, "keepalives_count": 3}
+        if transaction_pooler(dsn):
+            # Supabase / PgBouncer transaction mode (port 6543): many serverless instances share a few server
+            # connections, but prepared statements don't survive between transactions.
+            kwargs["prepare_threshold"] = None
+        self.pool = ConnectionPool(dsn, min_size=min_size, max_size=max_size, kwargs=kwargs,
                                    configure=_configure, check=ConnectionPool.check_connection,
                                    max_idle=300, max_lifetime=600, open=True)
 
