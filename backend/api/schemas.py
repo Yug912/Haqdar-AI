@@ -111,6 +111,13 @@ class SavedBatchRequest(BaseModel):
     lang: Literal["en", "hi", "hinglish"] = "en"
 
 
+class FeedbackRequest(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=200)
+    verdict_shown: Literal["eligible", "maybe", "no"]
+    reason: str = Field("", max_length=1000)
+    profile: Profile = Profile()
+
+
 class GrievanceRequest(BaseModel):
     slug: str = Field(..., min_length=1, max_length=200)
     issue: Literal["rejected", "delayed", "not_paid", "other"] = "rejected"

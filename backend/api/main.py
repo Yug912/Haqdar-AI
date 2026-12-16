@@ -15,6 +15,7 @@
     POST /alerts/subscribe, DELETE /alerts/{id}, GET /alerts/config   new-scheme + deadline alerts
     GET  /offices         tehsil + block offices in a district, or nearest by lat/lng
     POST /batches, GET /batches/{id}, GET /batches/{id}/pdf   saved helper batches (kept 30 days)
+    POST /feedback        "this verdict was wrong": the hand-verification queue
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -35,9 +36,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 from backend.agent.flow import Agent, AgentConfig
-from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
-                                 EligibilityResponse, GrievanceRequest, HouseholdRequest, IngestRequest, SavedBatchRequest,
-                                 SearchRequest)
+from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse,
+                                 EligibilityRequest, EligibilityResponse, FeedbackRequest, GrievanceRequest,
+                                 HouseholdRequest, IngestRequest, SavedBatchRequest, SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -280,6 +281,14 @@ def batches_pdf(batch_id: str):
         raise HTTPException(404, "Batch not found (batches are kept for 30 days).")
     return Response(batches.pdf(b), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="haqdar-batch-{batch_id[:8]}.pdf"'})
+
+
+@app.post("/feedback")
+def feedback_endpoint(req: FeedbackRequest) -> Dict[str, Any]:
+    from backend.features.feedback import add
+    if not get_store().get_scheme(req.slug):
+        raise HTTPException(404, "Scheme not found")
+    return {"id": add(get_store(), req.slug, req.verdict_shown, req.reason, req.profile.model_dump(exclude_none=True))}
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

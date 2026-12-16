@@ -14,7 +14,7 @@ from starlette.responses import JSONResponse
 from backend.core.cache import get_cache
 from backend.core.config import get_settings
 
-LIMITED_PATHS = ("/chat", "/voice", "/eligibility", "/search", "/documents", "/alerts", "/batches")
+LIMITED_PATHS = ("/chat", "/voice", "/eligibility", "/search", "/documents", "/alerts", "/batches", "/feedback")
 
 
 def client_id(request: Request) -> str:
