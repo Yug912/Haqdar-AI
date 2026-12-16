@@ -99,6 +99,18 @@ class BatchRequest(BaseModel):
     lang: Literal["en", "hi", "hinglish"] = "en"
 
 
+class SavedBatchRow(BaseModel):
+    ref: Optional[str] = Field(None, max_length=40)        # the worker's row number / code, never a name
+    group: Optional[str] = Field(None, max_length=60)      # village, ward, camp: totals are given per group
+    profile: Profile
+
+
+class SavedBatchRequest(BaseModel):
+    rows: List[SavedBatchRow] = Field(..., min_length=1, max_length=200)
+    label: Optional[str] = Field(None, max_length=100)
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
 class GrievanceRequest(BaseModel):
     slug: str = Field(..., min_length=1, max_length=200)
     issue: Literal["rejected", "delayed", "not_paid", "other"] = "rejected"

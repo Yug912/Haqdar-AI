@@ -14,6 +14,7 @@
     POST /documents/check photo of a document -> right type? expired? too old? (image never stored)
     POST /alerts/subscribe, DELETE /alerts/{id}, GET /alerts/config   new-scheme + deadline alerts
     GET  /offices         tehsil + block offices in a district, or nearest by lat/lng
+    POST /batches, GET /batches/{id}, GET /batches/{id}/pdf   saved helper batches (kept 30 days)
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -35,7 +36,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 
 from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
-                                 EligibilityResponse, GrievanceRequest, HouseholdRequest, IngestRequest, SearchRequest)
+                                 EligibilityResponse, GrievanceRequest, HouseholdRequest, IngestRequest, SavedBatchRequest,
+                                 SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -252,6 +254,32 @@ def offices(state: Optional[str] = None, district: Optional[str] = None, lat: Op
     if response is not None:
         response.headers["X-Data-Source"] = ATTRIBUTION
     return rows
+
+
+@app.post("/batches")
+def batches_create(req: SavedBatchRequest) -> Dict[str, Any]:
+    from backend.features import batches
+    rows = [{"ref": r.ref, "group": r.group, "profile": r.profile.model_dump(exclude_none=True)} for r in req.rows]
+    return batches.create(get_store(), rows, req.label or "", req.lang)
+
+
+@app.get("/batches/{batch_id}")
+def batches_get(batch_id: str) -> Dict[str, Any]:
+    from backend.features import batches
+    b = batches.get(get_store(), batch_id)
+    if not b:
+        raise HTTPException(404, "Batch not found (batches are kept for 30 days).")
+    return b
+
+
+@app.get("/batches/{batch_id}/pdf")
+def batches_pdf(batch_id: str):
+    from backend.features import batches
+    b = batches.get(get_store(), batch_id)
+    if not b:
+        raise HTTPException(404, "Batch not found (batches are kept for 30 days).")
+    return Response(batches.pdf(b), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="haqdar-batch-{batch_id[:8]}.pdf"'})
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)
