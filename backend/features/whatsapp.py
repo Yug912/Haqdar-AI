@@ -126,6 +126,26 @@ class WhatsAppClient:
         return r.content, meta.get("mime_type", "audio/ogg")
 
 
+def _alerts(client: WhatsAppClient, wa_id: str, text: str) -> bool:
+    """Deliver alerts waiting for this chat, and handle "alerts on" / "alerts off". True = command answered."""
+    from backend.core.lang import detect_lang
+    from backend.features import alerts
+    from backend.rag.store import get_store
+    try:
+        store = get_store()
+        for msg in alerts.take_pending(store, wa_id):
+            client.send_text(wa_id, msg)
+        session = store.get_session(session_for(wa_id)) or {}
+        reply = alerts.whatsapp_command(store, wa_id, text, session.get("profile"), detect_lang(text))
+    except Exception:  # noqa: BLE001 - alerts must never stop the bot from answering
+        log.exception("whatsapp alerts failed")
+        return False
+    if reply:
+        client.send_text(wa_id, reply)
+        return True
+    return False
+
+
 def handle(payload: Dict[str, Any], client: Optional[WhatsAppClient] = None, agent_factory=None,
            seen: Optional[set] = None) -> int:
     """Answer every new message in the payload. Returns how many were answered."""
@@ -169,6 +189,9 @@ def handle(payload: Dict[str, Any], client: Optional[WhatsAppClient] = None, age
                 client.send_text(wa_id, "Sorry, I couldn't understand the voice note. Please try again or type it.")
                 continue
         if not text:
+            continue
+        if _alerts(client, wa_id, text):
+            done += 1
             continue
         if text.lower() in ("hi", "hello", "namaste", "help", "start", "नमस्ते", "हेल्प"):
             lang = "hi" if re.search(r"[ऀ-ॿ]", text) or text.lower() == "namaste" else "en"

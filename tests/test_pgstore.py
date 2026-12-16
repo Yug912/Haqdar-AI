@@ -24,7 +24,8 @@ pytestmark = pytest.mark.skipif(not DSN, reason="TEST_DATABASE_URL not set")
 def pg():
     import psycopg
     with psycopg.connect(DSN, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS eval_questions, change_log, sessions, chunks, scheme_versions, schemes CASCADE")
+        conn.execute("DROP TABLE IF EXISTS eval_questions, change_log, sessions, chunks, scheme_versions, schemes, "
+                     "alerts, batches, feedback, offices CASCADE")
     PgStore.init_schema(DSN)
     PgStore.init_schema(DSN)  # idempotent
     store = PgStore(DSN)
@@ -90,3 +91,23 @@ def test_popularity_defaults_to_zero_and_survives_reindex(pg):
     changed = dict(SCHEMES[0][0], content_hash=content_hash({"en": sections}))
     assert index_scheme(changed, {"en": sections}, store=pg) == "updated"
     assert pg.get_scheme(slug)["popularity"] == 7  # refresh never writes popularity
+
+
+def test_record_tables(pg):
+    aid = pg.add_record("alerts", {"channel": "push", "endpoint": "e1", "profile": {"age": 60}, "lang": "hi",
+                                   "pending": []})
+    row = pg.get_record("alerts", aid)
+    assert row["profile"] == {"age": 60} and row["lang"] == "hi" and row["last_sent_at"] is None
+    assert pg.update_record("alerts", aid, {"pending": ["hello"], "last_sent_at": "2026-12-15T10:00:00+00:00"})
+    assert pg.find_records("alerts", {"channel": "push", "endpoint": "e1"})[0]["pending"] == ["hello"]
+    assert pg.get_record("alerts", "not-a-uuid") is None
+    assert pg.delete_record("alerts", aid) and not pg.delete_record("alerts", aid)
+    bid = pg.add_record("batches", {"label": "ward 3", "rows": [{"ref": "1"}], "results": [], "totals": {}})
+    assert pg.purge_records("batches", 30) == 0 and pg.get_record("batches", bid)["label"] == "ward 3"
+    assert pg.replace_records("offices", [{"name": "Block A", "type": "block_office", "state": "Bihar",
+                                           "district": "Patna", "lgd_code": "1"}], source="lgd") == 1
+    assert pg.replace_records("offices", [{"name": "Block B", "type": "block_office", "state": "Bihar",
+                                           "district": "Patna", "lgd_code": "2"}], source="lgd") == 1
+    assert [o["name"] for o in pg.find_records("offices", {"district": "Patna"})] == ["Block B"]
+    with pytest.raises(ValueError):
+        pg.add_record("alerts", {"phone": "9999999999"})

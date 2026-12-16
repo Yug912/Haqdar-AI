@@ -111,6 +111,13 @@ class CheckRequest(BaseModel):
     lang: Literal["en", "hi"] = "en"
 
 
+class AlertSubscribe(BaseModel):
+    channel: Literal["whatsapp", "push"]
+    endpoint: str = Field(..., min_length=10, max_length=2000)   # PushSubscription JSON, or the WhatsApp number
+    profile: Profile
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
 class DocProblem(BaseModel):
     code: Literal["unreadable", "wrong_type", "not_required", "expired", "too_old", "old", "no_name"]
     message: str

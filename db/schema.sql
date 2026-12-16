@@ -84,6 +84,55 @@ ALTER TABLE schemes ADD COLUMN IF NOT EXISTS benefit_amount int;     -- rupees p
 -- English eligibility / exclusions / application text, for apply steps and "official rule" evidence
 ALTER TABLE schemes ADD COLUMN IF NOT EXISTS sections jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+-- Feature tables. Privacy: no names, phone numbers, Aadhaar or images anywhere below. A WhatsApp subscriber is an
+-- HMAC of the number; batches keep the worker's row reference only; profiles hold eligibility fields only.
+CREATE TABLE IF NOT EXISTS alerts (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    channel      text NOT NULL CHECK (channel IN ('whatsapp', 'push')),
+    endpoint     text NOT NULL,                       -- web-push subscription JSON, or HMAC of the WhatsApp number
+    profile      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    lang         text NOT NULL DEFAULT 'en',
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    last_sent_at timestamptz,                         -- at most one message per subscriber per day
+    pending      jsonb NOT NULL DEFAULT '[]'::jsonb,  -- WhatsApp: held until the person next messages the bot
+    UNIQUE (channel, endpoint)
+);
+
+CREATE TABLE IF NOT EXISTS batches (                  -- helper mode; deleted after 30 days
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    label      text,
+    rows       jsonb NOT NULL DEFAULT '[]'::jsonb,    -- [{ref, group?, profile}]: a row number, never a name
+    results    jsonb NOT NULL DEFAULT '[]'::jsonb,
+    totals     jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS batches_created_idx ON batches (created_at);
+
+CREATE TABLE IF NOT EXISTS feedback (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug          text NOT NULL,
+    verdict_shown text,
+    reason        text,
+    profile       jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS feedback_slug_idx ON feedback (slug);
+
+CREATE TABLE IF NOT EXISTS offices (                  -- block offices (LGD) and other public service points
+    id         serial PRIMARY KEY,
+    lgd_code   text,
+    name       text NOT NULL,
+    type       text NOT NULL,                         -- block_office | csc | ...
+    address    text,
+    state      text,
+    district   text,
+    lat        double precision,
+    lng        double precision,
+    source     text NOT NULL,                         -- dataset it was loaded from (replaced as a whole)
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS offices_place_idx ON offices (state, district);
+
 -- Indexes: HNSW on embedding, GIN on tsv and criteria, B-tree on state and status.
 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS chunks_tsv_gin        ON chunks USING gin (tsv);

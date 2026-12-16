@@ -28,6 +28,16 @@ SCHEME_FIELDS = ["slug", "name", "name_hi", "ministry", "state", "category", "be
                  "content_hash", "tags", "benefit_amount", "sections"]
 META_FIELDS = ("tags", "benefit_amount", "sections", "state")   # can change without a content change
 
+# Small feature tables (db/schema.sql): column -> True when it is jsonb. `id` is a uuid string, except offices.
+RECORD_TABLES: Dict[str, Dict[str, bool]] = {
+    "alerts": {"channel": False, "endpoint": False, "profile": True, "lang": False, "last_sent_at": False,
+               "pending": True},
+    "batches": {"label": False, "rows": True, "results": True, "totals": True},
+    "feedback": {"slug": False, "verdict_shown": False, "reason": False, "profile": True},
+    "offices": {"lgd_code": False, "name": False, "type": False, "address": False, "state": False,
+                "district": False, "lat": False, "lng": False, "source": False},
+}
+
 
 def tokenize(text: str) -> List[str]:
     return [t.lower() for t in _TOKEN.findall(text or "") if len(t) > 1]
@@ -133,6 +143,42 @@ class Store:
 
     def ping(self) -> bool:
         return True
+
+    # --- small feature tables (alerts, batches, feedback, offices): see RECORD_TABLES ---
+    def add_record(self, table: str, row: Dict[str, Any]) -> str:
+        raise NotImplementedError
+
+    def get_record(self, table: str, rid: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def find_records(self, table: str, where: Optional[Dict[str, Any]] = None,
+                     limit: int = 1000) -> List[Dict[str, Any]]:
+        """Rows whose columns equal `where` (None = all), newest first."""
+        raise NotImplementedError
+
+    def update_record(self, table: str, rid: str, fields: Dict[str, Any]) -> bool:
+        raise NotImplementedError
+
+    def delete_record(self, table: str, rid: str) -> bool:
+        raise NotImplementedError
+
+    def purge_records(self, table: str, older_than_days: int) -> int:
+        """Delete rows created more than `older_than_days` ago. Returns how many."""
+        raise NotImplementedError
+
+    def replace_records(self, table: str, rows: List[Dict[str, Any]], source: str) -> int:
+        """Bulk load (offices): drop the rows from `source`, insert `rows`."""
+        raise NotImplementedError
+
+
+def _check_record(table: str, row: Dict[str, Any]) -> Dict[str, Any]:
+    cols = RECORD_TABLES.get(table)
+    if cols is None:
+        raise ValueError(f"unknown table {table!r}")
+    bad = set(row) - set(cols) - {"id", "created_at"}
+    if bad:
+        raise ValueError(f"unknown columns for {table}: {sorted(bad)}")
+    return row
 
 
 # ---------------------------------------------------------------------------------------------
@@ -343,6 +389,62 @@ class MemoryStore(Store):
 
     def recent_updates(self, limit=20):
         return list(reversed(self.change_log))[:limit]
+
+    # small feature tables
+    def _table(self, table: str) -> Dict[str, Dict[str, Any]]:
+        _check_record(table, {})
+        return self.__dict__.setdefault("records", {}).setdefault(table, {})
+
+    def add_record(self, table, row):
+        _check_record(table, row)
+        with self._lock:
+            t = self._table(table)
+            rid = str(row.get("id") or (len(t) + 1 if table == "offices" else uuid.uuid4()))
+            t[rid] = {**{c: None for c in RECORD_TABLES[table]}, **json.loads(json.dumps(row, default=str)),
+                      "id": rid, "created_at": row.get("created_at") or now_iso()}
+            return rid
+
+    def get_record(self, table, rid):
+        r = self._table(table).get(str(rid))
+        return json.loads(json.dumps(r)) if r else None
+
+    def find_records(self, table, where=None, limit=1000):
+        rows = [r for r in self._table(table).values()
+                if all(r.get(k) == v for k, v in (where or {}).items())]
+        rows.sort(key=lambda r: r["created_at"], reverse=True)
+        return json.loads(json.dumps(rows[:limit]))
+
+    def update_record(self, table, rid, fields):
+        _check_record(table, fields)
+        with self._lock:
+            r = self._table(table).get(str(rid))
+            if not r:
+                return False
+            r.update(json.loads(json.dumps(fields, default=str)))
+            return True
+
+    def delete_record(self, table, rid):
+        with self._lock:
+            return self._table(table).pop(str(rid), None) is not None
+
+    def purge_records(self, table, older_than_days):
+        from datetime import timedelta
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=older_than_days)).isoformat()
+        with self._lock:
+            t = self._table(table)
+            old = [k for k, r in t.items() if r["created_at"] < cutoff]
+            for k in old:
+                t.pop(k)
+            return len(old)
+
+    def replace_records(self, table, rows, source):
+        with self._lock:
+            t = self._table(table)
+            for k in [k for k, r in t.items() if r.get("source") == source]:
+                t.pop(k)
+        for r in rows:
+            self.add_record(table, {**r, "source": source})
+        return len(rows)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -633,6 +735,79 @@ class PgStore(Store):
         with self.pool.connection() as conn:
             rows = conn.execute("SELECT * FROM change_log ORDER BY run_at DESC LIMIT %s", (limit,)).fetchall()
         return [self._row(r) for r in rows]
+
+    # small feature tables
+    @staticmethod
+    def _record_args(table: str, row: Dict[str, Any]) -> Tuple[List[str], List[Any]]:
+        from psycopg.types.json import Jsonb
+        cols = RECORD_TABLES[table]
+        names = [k for k in row if k in cols or k == "id"]
+        return names, [Jsonb(row[k]) if cols.get(k) else row[k] for k in names]
+
+    def add_record(self, table, row):
+        _check_record(table, row)
+        names, vals = self._record_args(table, row)
+        sql = (f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))}) "
+               "RETURNING id")
+        with self.pool.connection() as conn:
+            return str(conn.execute(sql, vals).fetchone()["id"])
+
+    def get_record(self, table, rid):
+        _check_record(table, {})
+        try:
+            with self.pool.connection() as conn:
+                r = conn.execute(f"SELECT * FROM {table} WHERE id::text = %s", (str(rid),)).fetchone()
+        except Exception:  # noqa: BLE001 - a malformed id is "not found"
+            return None
+        return self._record_row(r) if r else None
+
+    def _record_row(self, r: Dict[str, Any]) -> Dict[str, Any]:
+        out = self._row(r)
+        out["id"] = str(out["id"])
+        if isinstance(out.get("last_sent_at"), datetime):
+            out["last_sent_at"] = out["last_sent_at"].isoformat()
+        return out
+
+    def find_records(self, table, where=None, limit=1000):
+        _check_record(table, where or {})
+        names, vals = self._record_args(table, where or {})
+        cond = " AND ".join(f"{n} = %s" for n in names) or "TRUE"
+        with self.pool.connection() as conn:
+            rows = conn.execute(f"SELECT * FROM {table} WHERE {cond} ORDER BY created_at DESC LIMIT %s",
+                                (*vals, limit)).fetchall()
+        return [self._record_row(r) for r in rows]
+
+    def update_record(self, table, rid, fields):
+        _check_record(table, fields)
+        names, vals = self._record_args(table, fields)
+        if not names:
+            return False
+        with self.pool.connection() as conn:
+            cur = conn.execute(f"UPDATE {table} SET {', '.join(f'{n} = %s' for n in names)} WHERE id::text = %s",
+                               (*vals, str(rid)))
+            return cur.rowcount > 0
+
+    def delete_record(self, table, rid):
+        _check_record(table, {})
+        with self.pool.connection() as conn:
+            return conn.execute(f"DELETE FROM {table} WHERE id::text = %s", (str(rid),)).rowcount > 0
+
+    def purge_records(self, table, older_than_days):
+        _check_record(table, {})
+        with self.pool.connection() as conn:
+            return conn.execute(f"DELETE FROM {table} WHERE created_at < now() - make_interval(days => %s)",
+                                (int(older_than_days),)).rowcount
+
+    def replace_records(self, table, rows, source):
+        _check_record(table, {})
+        cols = [c for c in RECORD_TABLES[table]]
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                conn.execute(f"DELETE FROM {table} WHERE source = %s", (source,))
+                with conn.cursor() as cur:
+                    cur.executemany(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
+                                    [[{**r, "source": source}.get(c) for c in cols] for r in rows])
+        return len(rows)
 
 
 _store: Optional[Store] = None

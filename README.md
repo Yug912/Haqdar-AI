@@ -166,6 +166,9 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/eligibility/batch` | helper mode for CSC / NGO workers: up to 100 profiles (`ref` = row number, never a name) |
 | POST | `/grievance` | `{slug, issue: rejected / delayed / not_paid / other, details?, lang}` -> common reasons + a CPGRAMS-ready letter |
 | POST | `/documents/check` | multipart `image` (JPEG / PNG / PDF, ≤ 5 MB), `slug`, `doc_name`, `lang` → `{ok, doc_type, issue_date?, expiry_date?, problems[{code, message}], advice}`: wrong type, expired, income certificate older than 12 months, unreadable, not on the scheme's list. The image is read by Gemini Vision in memory and never written to disk, database, cache, logs or traces |
+| POST | `/alerts/subscribe` | `{channel: whatsapp \| push, endpoint, profile, lang}` → `{id}`. Push: the browser's PushSubscription JSON. WhatsApp: the number, stored only as an HMAC |
+| DELETE | `/alerts/{id}` | unsubscribe → 204 |
+| GET | `/alerts/config` | `{push, vapid_public_key, whatsapp}`: what the frontend can offer |
 | GET/POST | `/whatsapp/webhook` | WhatsApp Cloud API bot (text + voice notes); inert until the `WHATSAPP_*` variables are set |
 | GET | `/health` | liveness + DB check, used by the keep-warm ping |
 | GET | `/metrics` | LLM / embedding usage counters and estimated cost per 1,000 queries |
@@ -288,6 +291,17 @@ then `python -m loadtest.report --api <api>` prints p50/p95/p99 per endpoint and
 `/metrics`.
 
 ---
+
+## Alerts
+
+`python -m backend.features.alerts` runs after the nightly refresh ([daily-refresh.yml](.github/workflows/daily-refresh.yml)).
+For each subscriber the **rule engine** checks the saved profile against schemes added or changed in the last
+26 hours (eligible only) and schemes whose close date is 3 days away (eligible or maybe). At most one message per
+subscriber per day; expired push subscriptions are deleted. Web push needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+and `VAPID_SUBJECT` (generate with `vapid --gen`) on the API and as GitHub secrets; without them push alerts are
+skipped. WhatsApp numbers are never stored, so WhatsApp alerts wait in the subscription and are sent the next time
+that person messages the bot (also the only time Meta allows a free-form message); on WhatsApp, "alerts on" /
+"alerts off" subscribe with the chat's profile or stop.
 
 ## WhatsApp bot
 

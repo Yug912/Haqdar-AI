@@ -11,6 +11,7 @@
     POST /eligibility/batch  helper mode for CSC / NGO workers: up to 100 profiles at once
     POST /grievance       rejected / delayed / unpaid: common reasons + a CPGRAMS-ready letter
     POST /documents/check photo of a document -> right type? expired? too old? (image never stored)
+    POST /alerts/subscribe, DELETE /alerts/{id}, GET /alerts/config   new-scheme + deadline alerts
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -31,7 +32,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from backend.agent.flow import Agent, AgentConfig
-from backend.api.schemas import (BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
+from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
                                  EligibilityResponse, GrievanceRequest, HouseholdRequest, IngestRequest, SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
@@ -192,6 +193,37 @@ async def documents_check(request: Request):
         return result
     except UploadError as exc:
         raise HTTPException(exc.status, exc.detail) from None
+
+
+@app.post("/alerts/subscribe")
+def alerts_subscribe(req: AlertSubscribe) -> Dict[str, Any]:
+    from backend.features.alerts import AlertError, subscribe
+    profile = req.profile.model_dump(exclude_none=True)
+    if not profile:
+        raise HTTPException(422, "Add at least one detail (state, age, work, ...) so alerts can be matched.")
+    try:
+        return {"id": subscribe(get_store(), req.channel, req.endpoint, profile, req.lang)}
+    except AlertError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.delete("/alerts/{alert_id}", status_code=204)
+def alerts_unsubscribe(alert_id: str):
+    from fastapi import Response
+    from backend.features.alerts import unsubscribe
+    if not unsubscribe(get_store(), alert_id):
+        raise HTTPException(404, "Subscription not found")
+    return Response(status_code=204)
+
+
+@app.get("/alerts/config")
+def alerts_config() -> Dict[str, Any]:
+    """What the frontend needs to offer alerts: the VAPID public key for web push, and whether WhatsApp is on."""
+    import os
+    from backend.features import whatsapp
+    from backend.features.alerts import push_configured
+    return {"push": push_configured(), "vapid_public_key": os.environ.get("VAPID_PUBLIC_KEY") or None,
+            "whatsapp": whatsapp.configured()}
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

@@ -169,3 +169,10 @@ jobs:
         env:
           LLM_WAIT_ON_LIMIT: "1"
         run: python -m ingest.criteria_batch --max-calls 150
+      - name: Scheme alerts (new schemes + closing in 3 days; at most one per subscriber per day)
+        if: always()
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: python -m backend.features.alerts --since-hours 26
