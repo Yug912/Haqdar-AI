@@ -4,7 +4,8 @@
     POST /voice           transcript + same as /chat + audio URL
     POST /eligibility     profile -> ranked schemes with eligible / maybe / no + reasons
     POST /search          retrieval only (debug, eval, Day 1 unblocker)
-    GET  /schemes/{slug}  scheme detail, documents, source, last checked, verification
+    GET  /schemes/{slug}  scheme detail, documents, source, last checked, verification, deadline
+    GET  /schemes/{slug}/reminder.ics  calendar reminder N days before the deadline
     GET  /updates         recent change log
     POST /check           fake-scheme checker: does the scheme in a forwarded message exist?
     POST /household       one family: shared facts + each member's own eligibility, household total
@@ -385,8 +386,24 @@ def scheme_detail(slug: str):
     s["evidence"] = evidence(s.get("criteria") or {}, secs.get("eligibility", ""))
     s["apply_mode"] = (s.get("tags") or {}).get("applicationMode") or []
     s.update(closing(s))
+    s["deadline"] = s.get("closes_on")
     s["data_credit"] = DATA_CREDIT
     return s
+
+
+@app.get("/schemes/{slug}/reminder.ics")
+def scheme_reminder(slug: str, days_before: int = 3, lang: str = "en"):
+    """An all-day calendar event N days before the scheme's published deadline (text/calendar)."""
+    from fastapi import Response
+    from backend.features.deadlines import reminder_ics
+    s = get_store().get_scheme(slug)
+    if not s:
+        raise HTTPException(404, "Scheme not found")
+    ics = reminder_ics(s, min(max(days_before, 0), 60), lang=lang if lang in ("en", "hi") else "en")
+    if ics is None:
+        raise HTTPException(404, "This scheme has no upcoming deadline.")
+    return Response(ics, media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{slug[:60]}-reminder.ics"'})
 
 
 @app.get("/updates")

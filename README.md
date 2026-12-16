@@ -158,6 +158,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/eligibility` | profile → ranked schemes with eligible / maybe / no + reasons + follow-up |
 | POST | `/search` | retrieval only: `{query, state?, category?, mode: vector\|hybrid\|rerank, k}` |
 | GET | `/schemes/{slug}` | scheme detail, documents, source, last checked, verification |
+| GET | `/schemes/{slug}/reminder.ics?days_before=3&lang=en` | `text/calendar`: an all-day reminder N days before the published deadline (404 when there is none) |
 | GET | `/updates` | recent change log ("3 updated, 1 new") |
 | POST | `/admin/ingest` | trigger a load / re-crawl (`X-Admin-Token`); `GET` shows the last run |
 | POST | `/check` | fake-scheme checker: `{"text", "lang"}` -> `verdict` (official / similar / not_found), `matches[]`, `red_flags[]`, `advice` |
@@ -190,7 +191,7 @@ Scheme card: `slug, name, state, category, verdict, reasons[], missing[], also_c
 `/eligibility` also returns `money {eligible_total, eligible_schemes, maybe_total, maybe_schemes}` (yearly ₹ from
 each scheme's benefit text, an estimate) and, for each ruled-out scheme, `nearest`: the closest scheme in the same
 category the user does qualify for. `/schemes/{slug}` adds `apply_steps[]` (online / offline, numbered),
-`evidence` (the official eligibility sentence behind each rule) and `apply_mode[]`.
+`evidence` (the official eligibility sentence behind each rule), `apply_mode[]` and `deadline` (ISO date or null).
 
 Citation: `n, slug, name, section, source_url, last_checked, verification, snippet`.
 
