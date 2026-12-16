@@ -39,7 +39,8 @@ ATTRIBUTION = "Source: Local Government Directory (LGD), Ministry of Panchayati 
 
 def pages(resource: str, key: str, filters: Optional[Dict[str, str]] = None, log=print,
           client: Optional[httpx.Client] = None) -> Iterator[Dict[str, Any]]:
-    client = client or httpx.Client(timeout=60.0)
+    # data.gov.in stalls requests that carry the default "python-httpx" User-Agent
+    client = client or httpx.Client(timeout=60.0, headers={"User-Agent": "Mozilla/5.0 (compatible; offices-loader)"})
     size = 10 if key == DEMO_KEY else 1000
     params = {"api-key": key, "format": "json", "limit": size}
     params.update({f"filters[{k}]": v for k, v in (filters or {}).items()})
