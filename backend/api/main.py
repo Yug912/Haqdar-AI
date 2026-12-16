@@ -13,6 +13,7 @@
     POST /grievance       rejected / delayed / unpaid: common reasons + a CPGRAMS-ready letter
     POST /documents/check photo of a document -> right type? expired? too old? (image never stored)
     POST /alerts/subscribe, DELETE /alerts/{id}, GET /alerts/config   new-scheme + deadline alerts
+    GET  /offices         tehsil + block offices in a district, or nearest by lat/lng
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -30,7 +31,7 @@ from typing import Any, Dict, Iterator, Optional
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
@@ -225,6 +226,32 @@ def alerts_config() -> Dict[str, Any]:
     from backend.features.alerts import push_configured
     return {"push": push_configured(), "vapid_public_key": os.environ.get("VAPID_PUBLIC_KEY") or None,
             "whatsapp": whatsapp.configured()}
+
+
+@app.get("/offices")
+def offices(state: Optional[str] = None, district: Optional[str] = None, lat: Optional[float] = None,
+            lng: Optional[float] = None, type: Optional[str] = None, limit: int = 20, response: Response = None):
+    """[{name, type, address, district, lat, lng, distance_km?}], nearest first when lat/lng are given, else by
+    name within the district. Static data, cached for a day."""
+    from backend.core.cache import get_cache
+    from backend.features.offices import ATTRIBUTION, TYPES, nearest
+    if not state and not district and (lat is None or lng is None):
+        raise HTTPException(422, "Give a state and district, or lat and lng.")
+    if (lat is not None and not -90 <= lat <= 90) or (lng is not None and not -180 <= lng <= 180):
+        raise HTTPException(422, "lat / lng out of range")
+    if type is not None and type not in TYPES:
+        raise HTTPException(422, f"type must be one of {', '.join(TYPES)}")
+    limit = min(max(limit, 1), 100)
+    key = f"haqdar:offices:{state}:{district}:{round(lat, 3) if lat is not None else ''}:" \
+          f"{round(lng, 3) if lng is not None else ''}:{type}:{limit}"
+    cache = get_cache()
+    hit = cache.get(key)
+    rows = hit["rows"] if hit else nearest(get_store(), state, district, lat, lng, type, limit)
+    if not hit:
+        cache.set(key, {"rows": rows}, ttl=86400)
+    if response is not None:
+        response.headers["X-Data-Source"] = ATTRIBUTION
+    return rows
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

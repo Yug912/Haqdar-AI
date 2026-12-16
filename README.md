@@ -159,6 +159,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/search` | retrieval only: `{query, state?, category?, mode: vector\|hybrid\|rerank, k}` |
 | GET | `/schemes/{slug}` | scheme detail, documents, source, last checked, verification |
 | GET | `/schemes/{slug}/reminder.ics?days_before=3&lang=en` | `text/calendar`: an all-day reminder N days before the published deadline (404 when there is none) |
+| GET | `/offices?state=&district=&lat=&lng=&type=` | `[{name, type, address, district, lat, lng, distance_km?}]`: tehsil / taluka offices (certificates) and block development offices (applications); nearest first with lat/lng, else by name in the district. Data: LGD, Ministry of Panchayati Raj, data.gov.in (GODL-India), loaded by `python -m scripts.load_offices` |
 | GET | `/updates` | recent change log ("3 updated, 1 new") |
 | POST | `/admin/ingest` | trigger a load / re-crawl (`X-Admin-Token`); `GET` shows the last run |
 | POST | `/check` | fake-scheme checker: `{"text", "lang"}` -> `verdict` (official / similar / not_found), `matches[]`, `red_flags[]`, `advice` |

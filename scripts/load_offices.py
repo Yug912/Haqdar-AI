@@ -1,0 +1,125 @@
+"""Load public offices into the `offices` table: every tehsil / taluka office and every block (intermediate panchayat)
+office in India, from the Local Government Directory (LGD).
+
+Source: "Local Government Directory (LGD) - Sub-Districts" and "- Local Bodies", Ministry of Panchayati Raj, on
+data.gov.in, licensed under the Government Open Data License - India (attribution: "Source: LGD, Ministry of
+Panchayati Raj, data.gov.in"). The LGD has no coordinates, so GET /offices sorts by name within the district;
+datasets with lat/lng (e.g. a state's CSC list) can be added as another `source` later.
+
+    python -m scripts.load_offices                       # fetch + replace the 'lgd' rows (~15 min with the demo key)
+    python -m scripts.load_offices --dump data/offices_lgd.json        # also keep the fetched rows
+    python -m scripts.load_offices --from-json data/offices_lgd.json   # re-load without fetching
+    DATA_GOV_IN_API_KEY=<your free key> python -m scripts.load_offices # bigger pages, much faster
+
+The demo key is data.gov.in's public sample key (10 rows per request).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from typing import Any, Dict, Iterator, List, Optional
+
+import httpx
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from backend.core.states import normalise_state  # noqa: E402
+from backend.rag.store import get_store  # noqa: E402
+
+API = "https://api.data.gov.in/resource/"
+SUBDISTRICTS = "6be51a29-876a-403a-a6da-42fde795e751"
+LOCAL_BODIES = "1a6c26ed-d67c-40ea-aa20-d38d35f341a5"
+DEMO_KEY = "579b464db66ec23bdd000001cdd3946e44ce4aad7209ff7b23ac571b"
+SOURCE = "lgd"
+ATTRIBUTION = "Source: Local Government Directory (LGD), Ministry of Panchayati Raj, data.gov.in (GODL-India)"
+
+
+def pages(resource: str, key: str, filters: Optional[Dict[str, str]] = None, log=print,
+          client: Optional[httpx.Client] = None) -> Iterator[Dict[str, Any]]:
+    client = client or httpx.Client(timeout=60.0)
+    size = 10 if key == DEMO_KEY else 1000
+    params = {"api-key": key, "format": "json", "limit": size}
+    params.update({f"filters[{k}]": v for k, v in (filters or {}).items()})
+    offset, total = 0, None
+    while total is None or offset < total:
+        for attempt in range(5):
+            try:
+                r = client.get(API + resource, params={**params, "offset": offset})
+                r.raise_for_status()
+                data = r.json()
+                break
+            except (httpx.HTTPError, ValueError):
+                time.sleep(2 * (attempt + 1))
+        else:
+            raise RuntimeError(f"data.gov.in kept failing at offset {offset}")
+        total = int(data.get("total") or 0)
+        rows = data.get("records") or []
+        if not rows:
+            break
+        yield from rows
+        offset += len(rows)
+        if offset % 1000 < size:
+            log(f"  {resource[:8]}: {offset}/{total}")
+        time.sleep(0.2)
+
+
+def _s(v: Any) -> str:
+    return " ".join(str(v or "").split())
+
+
+def build_rows(subdistricts: List[Dict[str, Any]], bodies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Raw LGD records -> office rows (tehsil offices + block offices), states in canonical spelling."""
+    rows: List[Dict[str, Any]] = []
+    district_of: Dict[tuple, str] = {}
+    for r in subdistricts:
+        state = normalise_state(_s(r.get("state_name_english"))) or _s(r.get("state_name_english"))
+        district, name = _s(r.get("district_name_english")), _s(r.get("subdistrict_name_english"))
+        if not name:
+            continue
+        district_of[(state, name.lower())] = district
+        rows.append({"lgd_code": f"sd:{r.get('subdistrict_code')}", "name": f"{name} Tehsil / Taluka Office",
+                     "type": "tehsil_office", "address": f"{name}, {district}, {state}", "state": state,
+                     "district": district})
+    seen = set()
+    for r in bodies:
+        if str(r.get("localBodyTypeCode")) != "2" or r.get("localBodyCode") in seen:
+            continue
+        seen.add(r.get("localBodyCode"))
+        state = normalise_state(_s(r.get("stateNameEnglish"))) or _s(r.get("stateNameEnglish"))
+        name, sub = _s(r.get("localBodyNameEnglish")), _s(r.get("entityName"))
+        district = district_of.get((state, sub.lower()), "")
+        rows.append({"lgd_code": f"lb:{r.get('localBodyCode')}", "name": f"{name} Block Development Office",
+                     "type": "block_office", "address": ", ".join(x for x in (name, sub, district, state) if x),
+                     "state": state, "district": district})
+    return rows
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dump", default="", help="save the office rows to this JSON file")
+    ap.add_argument("--from-json", default="", help="load rows from a previous --dump instead of fetching")
+    args = ap.parse_args()
+    if args.from_json:
+        with open(args.from_json, encoding="utf-8") as fh:
+            rows = json.load(fh)
+    else:
+        key = os.environ.get("DATA_GOV_IN_API_KEY") or DEMO_KEY
+        print("fetching sub-districts ...")
+        subs = list(pages(SUBDISTRICTS, key))
+        print("fetching block panchayats ...")
+        bodies = list(pages(LOCAL_BODIES, key, {"localBodyTypeCode": "2"}))
+        rows = build_rows(subs, bodies)
+    if args.dump:
+        with open(args.dump, "w", encoding="utf-8") as fh:
+            json.dump(rows, fh, ensure_ascii=False)
+    n = get_store().replace_records("offices", rows, source=SOURCE)
+    no_district = sum(1 for r in rows if not r["district"])
+    print(f"offices: {n} loaded ({sum(r['type'] == 'tehsil_office' for r in rows)} tehsil, "
+          f"{sum(r['type'] == 'block_office' for r in rows)} block; {no_district} without a district). {ATTRIBUTION}")
+
+
+if __name__ == "__main__":
+    main()
