@@ -31,6 +31,10 @@ class LLM:
     def complete_json(self, prompt: str, system: Optional[str] = None) -> Any:
         return parse_json(self.complete(prompt, system=system, temperature=0.0, json_mode=True))
 
+    def vision(self, prompt: str, data: bytes, mime: str) -> str:
+        """Answer `prompt` about one image or PDF (bytes held in memory only), as JSON text."""
+        raise NotImplementedError
+
 
 def parse_json(text: str) -> Any:
     """Parse JSON from a model reply, tolerating ```json fences and leading prose."""
@@ -114,6 +118,24 @@ class GeminiLLM(LLM):
         self._usage(payload)
         return self._text(payload)
 
+    def vision(self, prompt, data, mime) -> str:
+        import base64
+        body = {"contents": [{"role": "user", "parts": [
+                    {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}},
+                    {"text": prompt}]}],
+                "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"}}
+        try:
+            r = self.client.post(f"{GEMINI_BASE}/models/{self.model}:generateContent", json=body, timeout=40.0)
+        except httpx.TimeoutException as exc:
+            raise RateLimited(f"{self.model} timed out") from exc
+        if r.status_code in (429, 503):
+            raise RateLimited(f"{self.model} returned {r.status_code}", _retry_after(r))
+        if r.status_code >= 400:   # never raise_for_status: its message would carry the request, i.e. the image
+            raise RuntimeError(f"{self.model} vision call failed with HTTP {r.status_code}")
+        payload = r.json()
+        self._usage(payload)
+        return self._text(payload)
+
     def stream(self, prompt, system=None, temperature=0.2) -> Iterator[str]:
         url = f"{GEMINI_BASE}/models/{self.model}:streamGenerateContent"
         try:
@@ -182,6 +204,14 @@ class FallbackLLM(LLM):
             time.sleep(min(max(delay, 5.0), 65.0))
         raise RateLimited("all models rate-limited")
 
+    def vision(self, prompt, data, mime) -> str:
+        for m in self.chain:
+            try:
+                return m.vision(prompt, data, mime)
+            except RateLimited:
+                continue
+        raise RateLimited("all models rate-limited")
+
     def stream(self, prompt, system=None, temperature=0.2) -> Iterator[str]:
         last_exc: Optional[Exception] = None
         for m in self.chain:
@@ -208,6 +238,9 @@ class FakeLLM(LLM):
 
     def complete(self, prompt, system=None, temperature=0.2, json_mode=False) -> str:
         return ""
+
+    def vision(self, prompt, data, mime) -> str:
+        return '{"doc_type": "unclear", "readable": false}'
 
 
 _llm: Optional[LLM] = None

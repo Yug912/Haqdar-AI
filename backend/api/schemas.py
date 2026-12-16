@@ -111,6 +111,21 @@ class CheckRequest(BaseModel):
     lang: Literal["en", "hi"] = "en"
 
 
+class DocProblem(BaseModel):
+    code: Literal["unreadable", "wrong_type", "not_required", "expired", "too_old", "old", "no_name"]
+    message: str
+
+
+class DocCheckResponse(BaseModel):
+    """POST /documents/check (multipart: image, slug, doc_name, lang). Nothing from the image is stored."""
+    ok: bool
+    doc_type: str
+    issue_date: Optional[str] = None
+    expiry_date: Optional[str] = None
+    problems: List[DocProblem] = []
+    advice: str
+
+
 class EligibilityItem(BaseModel):
     slug: str
     name: str

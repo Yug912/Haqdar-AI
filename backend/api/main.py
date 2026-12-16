@@ -10,6 +10,7 @@
     POST /household       one family: shared facts + each member's own eligibility, household total
     POST /eligibility/batch  helper mode for CSC / NGO workers: up to 100 profiles at once
     POST /grievance       rejected / delayed / unpaid: common reasons + a CPGRAMS-ready letter
+    POST /documents/check photo of a document -> right type? expired? too old? (image never stored)
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -30,8 +31,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from backend.agent.flow import Agent, AgentConfig
-from backend.api.schemas import (BatchRequest, CheckRequest, ChatRequest, EligibilityRequest, EligibilityResponse,
-                                 GrievanceRequest, HouseholdRequest, IngestRequest, SearchRequest)
+from backend.api.schemas import (BatchRequest, CheckRequest, ChatRequest, DocCheckResponse, EligibilityRequest,
+                                 EligibilityResponse, GrievanceRequest, HouseholdRequest, IngestRequest, SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -154,6 +155,45 @@ def grievance(req: GrievanceRequest) -> Dict[str, Any]:
     if not s:
         raise HTTPException(404, "Scheme not found")
     return draft(s, req.issue, req.details, req.lang)
+
+
+@app.post("/documents/check", response_model=DocCheckResponse)
+async def documents_check(request: Request):
+    """multipart: image (JPEG / PNG / PDF, max 5 MB), slug, doc_name, lang (en | hi | hinglish).
+
+    The body is read with a hard cap and parsed in memory (no UploadFile: it spools to disk), the bytes go to the
+    vision model and are dropped when the request ends. Only the slug, doc name, type and size are traced.
+    """
+    from backend.core.tracing import Trace
+    from backend.features.doccheck import MAX_BYTES, UploadError, check_document, parse_upload
+    cap = MAX_BYTES + 64 * 1024                      # room for the form fields and multipart headers
+    if int(request.headers.get("content-length") or 0) > cap:
+        raise HTTPException(413, "File too large (max 5 MB).")
+    body = bytearray()
+    async for piece in request.stream():
+        body += piece
+        if len(body) > cap:
+            raise HTTPException(413, "File too large (max 5 MB).")
+    try:
+        fields, upload = parse_upload(bytes(body), request.headers.get("content-type", ""))
+        del body
+        if not upload or not upload[0]:
+            raise UploadError(422, "Attach the document as the 'image' field.")
+        slug = fields.get("slug", "").strip()
+        s = get_store().get_scheme(slug) if slug else None
+        if not s:
+            raise HTTPException(404, "Scheme not found")
+        lang = fields.get("lang", "en") if fields.get("lang") in ("en", "hi", "hinglish") else "en"
+        doc_name = fields.get("doc_name", "").strip()[:200]
+        trace = Trace("doccheck", input={"slug": slug, "doc_name": doc_name, "bytes": len(upload[0]),
+                                         "declared_type": upload[1]})
+        result = check_document(upload[0], upload[1], s, doc_name, lang)
+        trace.end({k: result[k] for k in ("ok", "doc_type")} | {"problems": [p["code"] for p in result["problems"]]})
+        return result
+    except UploadError as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+
+
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)
 
 

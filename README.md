@@ -165,6 +165,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/household` | one family: `shared` facts (state, income, BPL, …) + `members[]` (age, gender, work, …) -> schemes per person + family total |
 | POST | `/eligibility/batch` | helper mode for CSC / NGO workers: up to 100 profiles (`ref` = row number, never a name) |
 | POST | `/grievance` | `{slug, issue: rejected / delayed / not_paid / other, details?, lang}` -> common reasons + a CPGRAMS-ready letter |
+| POST | `/documents/check` | multipart `image` (JPEG / PNG / PDF, ≤ 5 MB), `slug`, `doc_name`, `lang` → `{ok, doc_type, issue_date?, expiry_date?, problems[{code, message}], advice}`: wrong type, expired, income certificate older than 12 months, unreadable, not on the scheme's list. The image is read by Gemini Vision in memory and never written to disk, database, cache, logs or traces |
 | GET/POST | `/whatsapp/webhook` | WhatsApp Cloud API bot (text + voice notes); inert until the `WHATSAPP_*` variables are set |
 | GET | `/health` | liveness + DB check, used by the keep-warm ping |
 | GET | `/metrics` | LLM / embedding usage counters and estimated cost per 1,000 queries |
