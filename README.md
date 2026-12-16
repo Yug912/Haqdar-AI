@@ -191,8 +191,10 @@ category the user does qualify for. `/schemes/{slug}` adds `apply_steps[]` (onli
 Citation: `n, slug, name, section, source_url, last_checked, verification, snippet`.
 
 Profile fields (the only personal data accepted, stored or sent to the LLM): `state, age, gender, occupation,
-annual_income, land_acres, social_category, disability, bpl, marital_status, residence, minority`. Names, phone
-numbers and Aadhaar are dropped.
+annual_income, land_acres, social_category, disability, bpl, marital_status, residence, minority, education,
+pregnant, children, girl_children, ration_card, ex_serviceman` (all optional; `education` = none | primary | secondary |
+higher_secondary | graduate | postgraduate, `ration_card` = AAY | PHH | NPHH | none). Names, phone numbers and Aadhaar
+are dropped.
 
 ---
 

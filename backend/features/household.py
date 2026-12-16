@@ -41,7 +41,8 @@ def countable_amount(scheme: Dict[str, Any], verdict: Any) -> int:
     return int(amt)
 
 
-SHARED_FIELDS = ("state", "annual_income", "bpl", "residence", "social_category", "minority", "land_acres")
+SHARED_FIELDS = ("state", "annual_income", "bpl", "residence", "social_category", "minority", "land_acres",
+                 "ration_card")
 MAX_MEMBERS = 10
 MAX_BATCH = 100
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.core.states import normalise_state
 
@@ -24,8 +24,20 @@ class Profile(BaseModel):
     marital_status: Optional[Literal["never_married", "married", "widowed", "divorced", "separated"]] = None
     residence: Optional[Literal["rural", "urban"]] = None
     minority: Optional[bool] = None
+    education: Optional[Literal["none", "primary", "secondary", "higher_secondary", "graduate", "postgraduate"]] = None
+    pregnant: Optional[bool] = None
+    children: Optional[int] = Field(None, ge=0, le=20)
+    girl_children: Optional[int] = Field(None, ge=0, le=20)
+    ration_card: Optional[Literal["AAY", "PHH", "NPHH", "none"]] = None
+    ex_serviceman: Optional[bool] = None
 
     model_config = {"extra": "ignore"}
+
+    @model_validator(mode="after")
+    def _girls_within_children(self) -> "Profile":
+        if self.children is not None and self.girl_children is not None and self.girl_children > self.children:
+            raise ValueError("girl_children cannot be more than children")
+        return self
 
     @field_validator("state")
     @classmethod
