@@ -2,7 +2,8 @@
 
 A free, voice-first assistant that tells a citizen which government schemes they qualify for, why, and which
 documents to bring, in Hindi, Hinglish, English or nine more Indian languages (Marathi, Bengali, Gujarati, Punjabi,
-Odia, Tamil, Telugu, Kannada, Malayalam; detected from the script), with an official myScheme / .gov.in link on
+Odia, Tamil, Telugu, Kannada, Malayalam; detected from the script, and Bengali, Marathi, Tamil, Telugu and
+Gujarati also when typed in Latin letters), with an official myScheme / .gov.in link on
 every answer.
 
 **What makes it different:** eligibility is decided by **deterministic rules** over structured criteria. The LLM

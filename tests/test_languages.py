@@ -33,3 +33,30 @@ def test_every_language_has_strings():
 def test_chat_accepts_tamil(store):
     r = TestClient(app).post("/chat", json={"message": "பி.எம். கிசான் திட்டம் என்ன?", "stream": False})
     assert r.status_code == 200 and r.json()["lang"] == "ta"
+
+
+def test_detect_romanised_indian_languages():
+    cases = {
+        "ami ekjon krishok, amar jonno kon prokolpo ache?": "bn",
+        "amar maa er jonno bhata kivabe pabo": "bn",
+        "mi shetkari aahe, mala konti yojana milel?": "mr",
+        "mala pension pahije": "mr",
+        "naan oru vivasayi, enakku enna thittam irukku?": "ta",
+        "enakku pension eppadi kidaikkum": "ta",
+        "nenu raitu ni, naaku e pathakam vastundi?": "te",
+        "naaku pension ela vastundi": "te",
+        "hu khedut chhu, mara mate kai yojana chhe?": "gu",
+        "mane pension kevi rite malse": "gu",
+    }
+    for text, code in cases.items():
+        assert detect_lang(text) == code, text
+
+
+def test_romanised_markers_do_not_steal_hinglish_or_english():
+    for text in ("main kisan hoon, mere liye kaunsi yojana hai", "mujhe pension chahiye, mera ghar UP me hai",
+                 "PM Kisan mein kitne paise milte hain?", "vidhwa pension kaise milegi",
+                 "beti ki padhai ke liye paisa milega kya"):
+        assert detect_lang(text) == "hinglish", text
+    for text in ("I am a farmer, which scheme can I get?", "How do I apply for a Stand-Up India loan?",
+                 "Is there any pension for widows?", "PM Kisan"):
+        assert detect_lang(text) == "en", text

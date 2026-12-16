@@ -27,6 +27,24 @@ SCRIPTS = {
 # Marathi shares Devanagari with Hindi; these everyday words are Marathi, not Hindi.
 MARATHI_MARKERS = {"आहे", "आहेत", "आहो", "माझे", "माझी", "माझा", "मला", "मी", "काय", "कसे", "कशी", "आणि",
                    "साठी", "मिळेल", "मिळते", "नाही", "शेतकरी", "वर्षांचा", "वर्षांची", "योजनेसाठी", "करावा"}
+# Everyday words of each language typed in Latin letters (WhatsApp-style). Words shared with Hindi or English
+# ("mi", "kai", "maa", "paisa") are left out, so a hit is evidence for that language and not for Hinglish.
+ROMANISED_MARKERS = {
+    "bn": {"ami", "amar", "amake", "apni", "apnar", "ache", "achhe", "achi", "kothay", "kivabe", "kemon", "jonno",
+           "jonyo", "prokolpo", "prakalpa", "pabo", "paabo", "hobe", "korbo", "korte", "ekjon", "taka", "bolun",
+           "dorkar", "lagbe", "krishok", "bhata", "amra", "tumi", "keno", "kintu"},
+    "mr": {"mala", "majha", "mazha", "majhi", "mazhi", "majhe", "aahe", "ahe", "aahet", "kasa", "kashi", "kuthe",
+           "pahije", "milel", "miltil", "sathi", "aani", "tumhi", "amhi", "karaycha", "kadhi", "shetkari", "konti",
+           "kontya", "mhanun", "nahiye", "kay", "aaplya"},
+    "ta": {"enakku", "naan", "eppadi", "enna", "venum", "vendum", "irukku", "irukkiradhu", "panna", "thittam",
+           "thittangal", "ungal", "kidaikkum", "evvalavu", "illai", "oru", "vivasayi", "naangal", "enga", "yenna",
+           "solunga", "sollunga", "panam", "kudumbam"},
+    "te": {"naaku", "naku", "nenu", "ela", "emi", "kavali", "undi", "ledu", "cheyali", "meeru", "entha",
+           "vastundi", "pathakam", "pathakalu", "dorukutundi", "ekkada", "raitu", "raithu", "cheppandi",
+           "dabbulu", "kutumbam", "ivvandi", "evaru"},
+    "gu": {"mane", "maru", "mari", "mara", "mate", "maate", "chhe", "chhu", "kevi", "rite", "joie", "joiye",
+           "tame", "tamne", "shu", "kyare", "malse", "khedut", "amne", "kayi", "tamaru", "amaru"},
+}
 LANGS = ("en", "hi", "hinglish", "mr", "bn", "gu", "pa", "or", "ta", "te", "kn", "ml")
 
 
@@ -45,10 +63,31 @@ def detect_lang(text: str) -> str:
     words = [w.lower() for w in _WORD.findall(text)]
     if not words:
         return "en"
+    romanised = romanised_lang(words)
+    if romanised:
+        return romanised
     hits = sum(1 for w in words if w in HINGLISH_MARKERS)
     if hits >= 2 and hits / len(words) >= 0.15:
         return "hinglish"
     return "en"
+
+
+def romanised_lang(words) -> str:
+    """bn / mr / ta / te / gu when the Latin-script words are mostly that language's markers, else ''.
+
+    Needs two marker hits and a clear lead over Hinglish (Marathi and Gujarati share words with Hindi).
+    """
+    if len(words) < 2:
+        return ""
+    hindi = sum(1 for w in words if w in HINGLISH_MARKERS)
+    best, best_hits = "", 0
+    for code, markers in ROMANISED_MARKERS.items():
+        hits = sum(1 for w in words if w in markers)
+        if hits > best_hits:
+            best, best_hits = code, hits
+    if best_hits >= 2 and best_hits / len(words) >= 0.2 and best_hits > hindi:
+        return best
+    return ""
 
 
 LANG_NAMES = {"hi": "Hindi (Devanagari script)", "hinglish": "Hinglish (Hindi in Latin script)", "en": "English",
