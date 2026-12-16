@@ -118,6 +118,11 @@ class FeedbackRequest(BaseModel):
     profile: Profile = Profile()
 
 
+class ReviewDecision(BaseModel):
+    action: Literal["approve", "edit", "reject"]
+    criteria: Optional[Dict[str, Any]] = None        # required for "edit": the corrected criteria
+
+
 class GrievanceRequest(BaseModel):
     slug: str = Field(..., min_length=1, max_length=200)
     issue: Literal["rejected", "delayed", "not_paid", "other"] = "rejected"

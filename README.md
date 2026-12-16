@@ -176,6 +176,8 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | GET | `/alerts/config` | `{push, vapid_public_key, whatsapp}`: what the frontend can offer |
 | GET/POST | `/whatsapp/webhook` | WhatsApp Cloud API bot (text + voice notes); inert until the `WHATSAPP_*` variables are set |
 | POST | `/feedback` | `{slug, verdict_shown, reason, profile}` → `{id}`: "this verdict was wrong". Profile = eligibility fields only; phone / Aadhaar-like numbers and e-mails are removed from `reason` |
+| GET | `/admin/review` | `X-Admin-Token`: hand-drafted criteria not yet verified, verified schemes changed since, and user feedback by scheme (most-reported first) |
+| POST | `/admin/review/{slug}` | `X-Admin-Token`, `{action: approve \| edit \| reject, criteria?}`: approve / save corrected criteria → `verified`; reject → back to myScheme's published tags only, `auto` |
 | GET | `/health` | liveness + DB check, used by the keep-warm ping |
 | GET | `/metrics` | LLM / embedding usage counters and estimated cost per 1,000 queries |
 

@@ -16,6 +16,7 @@
     GET  /offices         tehsil + block offices in a district, or nearest by lat/lng
     POST /batches, GET /batches/{id}, GET /batches/{id}/pdf   saved helper batches (kept 30 days)
     POST /feedback        "this verdict was wrong": the hand-verification queue
+    GET  /admin/review, POST /admin/review/{slug}   approve / edit / reject criteria (X-Admin-Token)
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
@@ -38,7 +39,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse,
                                  EligibilityRequest, EligibilityResponse, FeedbackRequest, GrievanceRequest,
-                                 HouseholdRequest, IngestRequest, SavedBatchRequest, SearchRequest)
+                                 HouseholdRequest, IngestRequest, ReviewDecision, SavedBatchRequest,
+                                 SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -289,6 +291,29 @@ def feedback_endpoint(req: FeedbackRequest) -> Dict[str, Any]:
     if not get_store().get_scheme(req.slug):
         raise HTTPException(404, "Scheme not found")
     return {"id": add(get_store(), req.slug, req.verdict_shown, req.reason, req.profile.model_dump(exclude_none=True))}
+
+
+def _require_admin(token: str) -> None:
+    import hmac
+    if not settings.admin_token or not hmac.compare_digest(token.encode(), settings.admin_token.encode()):
+        raise HTTPException(401, "Invalid admin token")
+
+
+@app.get("/admin/review")
+def admin_review(limit: int = 100, x_admin_token: str = Header("")) -> Dict[str, Any]:
+    from backend.features.review import queue
+    _require_admin(x_admin_token)
+    return queue(get_store(), min(max(limit, 1), 500))
+
+
+@app.post("/admin/review/{slug}")
+def admin_review_decide(slug: str, req: ReviewDecision, x_admin_token: str = Header("")) -> Dict[str, Any]:
+    from backend.features.review import ReviewError, decide
+    _require_admin(x_admin_token)
+    try:
+        return decide(get_store(), slug, req.action, req.criteria)
+    except ReviewError as exc:
+        raise HTTPException(404 if "not found" in str(exc) else 422, str(exc)) from None
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)
