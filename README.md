@@ -229,15 +229,32 @@ LLM_WAIT_ON_LIMIT=1 python -m eval.run_eval --retrieval-only 1,2,3 --answer-samp
 ```
 
 Setups 1–3 measure recall@5 only; setup 4 answers 30 questions (stratified 12/9/9 by language) plus the 10 trick
-questions. Status on 27 Nov 2026: 215 schemes loaded, 954 of 1,799 chunks still waiting for vectors (the daily
-embedding cap), so the live table is pending.
+questions.
+
+**Gemini run** (15 Dec 2026): the full live database (5,266 schemes, all states), free e5 embeddings,
+Gemini flash-lite for query rewriting, reranking, answers, self-check and the faithfulness judge,
+`LLM_WAIT_ON_LIMIT=1`, run from a laptop against Supabase:
 
 | Setup | Recall@5 | Faithfulness | Eligibility accuracy | Refusal (trick) | False refusals | p95 latency (s) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vector only | | | — | | | |
-| + BM25 hybrid | | | — | | | |
-| + Reranker | | | — | | | |
-| + Rule engine + self-check | | | | | | |
+| Vector only | 83% | — | — | — | — | 9.0 |
+| + BM25 hybrid | 82% | — | — | — | — | 17.1 |
+| + Reranker | 86% | — | — | — | — | 21.5 |
+| + Rule engine + self-check | 85% | 100% | 54% (33/61) | 10/10 | 3/30 | 30.4 |
+
+Recall by language for the last row: Hindi 88%, Hinglish 83%, English 83%. How to read it:
+
+- **Recall** is ~10 points under the offline run because the haystack is 25× bigger (5,266 schemes instead of
+  215), and many state schemes share names with central ones. The reranker adds 3–4 points.
+- **Eligibility accuracy 54%** is a data issue, not a rule-engine issue: the nightly LLM criteria pass replaced the
+  hand-drafted criteria of the eval schemes and added unverifiable conditions ("needs a bank account"), so 23 of
+  the 28 misses are "maybe" where the label is "eligible". Offline, with the drafted criteria, it is 98%.
+  The fix (skip hand-drafted criteria in `ingest/criteria_batch.py`, then `ingest.verify apply-drafts`) is with
+  Person B.
+- **Latency** includes free-tier waits: with `LLM_WAIT_ON_LIMIT=1` a rate-limited call sleeps until Gemini accepts
+  it, so p95 measures the quota more than the pipeline. 20 of the reranker's replies were malformed in this run;
+  the parser now accepts the other shapes Gemini returns.
+- `ssy` (Sukanya Samriddhi) is missing from the live database, so one gold scheme can't be found.
 
 Fixes made from the first offline run ("fix the worst failures"):
 

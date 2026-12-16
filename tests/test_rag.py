@@ -189,3 +189,12 @@ def test_named_scheme_question_sees_every_section(store):
     sid = store.by_slug["ignwps"]
     res = retrieve("pension kitni milti hai", mode="rerank", store=store, filters=Filters(scheme_ids=[sid]))
     assert {h.section for h in res.hits} >= {"benefits", "eligibility", "details"}
+
+
+def test_llm_reranker_tolerates_reply_shapes():
+    from backend.providers.reranker import parse_scores
+    assert parse_scores([0, 10, "5"], 3) == [0.0, 1.0, 0.5]
+    assert parse_scores({"scores": [10, 0]}, 2) == [1.0, 0.0]
+    assert parse_scores([{"index": 1, "score": 10}, {"index": 0, "score": 2}], 2) == [0.2, 1.0]
+    assert parse_scores([1, 2, 3], 2) == [0.1, 0.2]          # one extra item: ignored
+    assert parse_scores([1], 2) is None and parse_scores("x", 1) is None and parse_scores([None], 1) is None

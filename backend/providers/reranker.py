@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -71,10 +71,35 @@ class LLMReranker(Reranker):
             "Return a JSON array of numbers 0-10, one per passage, in order. No other text.\n\n"
             f"Question: {query}\n\nPassages:\n{listing}"
         )
-        data = self.llm.complete_json(prompt)
-        if not isinstance(data, list) or len(data) != len(passages):
+        scores = parse_scores(self.llm.complete_json(prompt), len(passages))
+        if scores is None:
             raise ValueError("LLM reranker returned a malformed score list")
-        return [max(0.0, min(1.0, float(x) / 10.0)) for x in data]
+        return scores
+
+
+def parse_scores(data: Any, n: int) -> Optional[List[float]]:
+    """0-10 scores from the model's JSON, tolerating the shapes Gemini sometimes returns instead of a bare list:
+    {"scores": [...]}, [{"index": 0, "score": 7}, ...], numbers as strings, or one extra trailing item.
+    A list that is too short can't be aligned with the passages, so it is rejected."""
+    if isinstance(data, dict):
+        data = next((v for v in data.values() if isinstance(v, list)), None)
+    if not isinstance(data, list) or len(data) < n:
+        return None
+    if data and all(isinstance(x, dict) for x in data):
+        by_index: Dict[int, Any] = {}
+        for pos, x in enumerate(data):
+            idx = x.get("index", x.get("i", pos))
+            val = x.get("score", x.get("relevance"))
+            if isinstance(idx, (int, float)) and val is not None:
+                by_index[int(idx)] = val
+        data = [by_index.get(i) for i in range(n)]
+    out = []
+    for x in data[:n]:
+        try:
+            out.append(max(0.0, min(1.0, float(x) / 10.0)))
+        except (TypeError, ValueError):
+            return None
+    return out
 
 
 class ChainReranker(Reranker):
