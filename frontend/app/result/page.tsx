@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { AlertsOptIn } from "@/components/AlertsOptIn";
+import { FeedbackButton } from "@/components/FeedbackButton";
 import { usePrefs } from "@/components/Prefs";
 import { DocumentReadiness, MoneyBanner } from "@/components/ResultExtras";
 import { SaveAndQr, WhatIf, WhyNot } from "@/components/ResultTools";
@@ -65,7 +67,8 @@ function Result() {
           <section key={v} className="space-y-2">
             <h2 className="font-semibold">{t[v]} ({items.length})</h2>
             {items.slice(0, 20).map((s) => (
-              <Link key={s.slug} href={`/scheme/${encodeURIComponent(s.slug)}`} className="card block hover:border-emerald-400">
+              <div key={s.slug} className="card hover:border-emerald-400">
+                <Link href={`/scheme/${encodeURIComponent(s.slug)}`} className="block">
                 <p className="font-medium">{s.name}
                   {s.benefit_amount && !s.closed ? <span className="ml-2 text-sm font-semibold text-emerald-800">≈ {inr(s.benefit_amount, lang)}</span> : null}
                   {s.closes_on ? <span className={`ml-2 text-xs ${s.closed ? "text-rose-800" : "text-amber-800"}`}>{s.closed ? t.closedOn : t.closesOn} {formatDate(s.closes_on, lang)}</span> : null}
@@ -74,10 +77,12 @@ function Result() {
                 {s.missing.length > 0 && (
                   <p className="text-sm text-amber-800">{t.missingInfo}: {s.missing.map((m) => FIELD_LABELS[m]?.[lang] ?? m).join(", ")}</p>
                 )}
-                <div className="mt-2 flex items-center gap-2 text-xs text-stone-500">
+                </Link>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
                   <VerificationBadge value={s.verification} /> {t.lastChecked}: {formatDate(s.last_checked, lang)}
+                  <span className="ml-auto"><FeedbackButton slug={s.slug} name={s.name} verdict={s.verdict} profile={profile} /></span>
                 </div>
-              </Link>
+              </div>
             ))}
           </section>
         );
@@ -85,6 +90,7 @@ function Result() {
       {data && <WhyNot schemes={data.schemes} />}
       {data && <WhatIf profile={profile} base={data.schemes} />}
       <SaveAndQr profile={profile} />
+      <AlertsOptIn profile={profile} />
       <Link href="/" className="btn-secondary">← {t.back}</Link>
     </div>
   );

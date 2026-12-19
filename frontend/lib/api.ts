@@ -2,7 +2,7 @@
 import { mockChat, mockEligibility, mockScheme, mockUpdates, mockVoice } from "./mock";
 import type {
   ChatEvent, CheckResult, Coverage, EligibilityResponse, GrievanceDraft, HouseholdResult, Lang, MemberResult, Profile,
-  SchemeDetail, UpdateRow, VoiceResult,
+  SchemeDetail, UpdateRow, Verdict, VoiceResult,
 } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
@@ -173,4 +173,148 @@ export function grievance(slug: string, issue: string, details: string, lang: "e
 export async function schemeList(state?: string): Promise<{ slug: string; name: string; state: string | null; category: string | null }[]> {
   const qs = state ? `?state=${encodeURIComponent(state)}` : "";
   return (await json<{ schemes: { slug: string; name: string; state: string | null; category: string | null }[] }>(`/schemes${qs}`)).schemes;
+}
+
+// ---------------------------------------------------------------- endpoints that already existed without UI (P0.4)
+
+/** Absolute URL of an API path (for links the browser opens itself: .ics, PDFs). */
+export function apiUrl(path: string): string {
+  return `${API_URL}${path}`;
+}
+
+export function reminderUrl(slug: string, lang: Lang = "en", daysBefore = 3): string {
+  return apiUrl(`/schemes/${encodeURIComponent(slug)}/reminder.ics?days_before=${daysBefore}&lang=${lang === "hi" ? "hi" : "en"}`);
+}
+
+export interface Office { name: string; type: string; address?: string | null; district?: string | null;
+  lat?: number | null; lng?: number | null; distance_km?: number | null }
+
+export function offices(q: { state?: string; district?: string; lat?: number; lng?: number; type?: string; limit?: number }): Promise<Office[]> {
+  if (USE_MOCK) return Promise.resolve([]);
+  const qs = new URLSearchParams();
+  Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") qs.set(k, String(v)); });
+  return json(`/offices?${qs}`);
+}
+
+export interface DocCheckResult { ok: boolean; doc_type: string; issue_date?: string | null; expiry_date?: string | null;
+  problems: { code: string; message: string }[]; advice: string }
+
+/** Photo of one document -> right type? expired? The image is read in memory and never stored by the server. */
+export async function checkDocument(slug: string, docName: string, file: File, lang: Lang = "en"): Promise<DocCheckResult> {
+  if (USE_MOCK) return { ok: true, doc_type: docName, problems: [], advice: "Demo mode: not checked." };
+  const form = new FormData();
+  form.append("image", file, file.name || "document");
+  form.append("slug", slug);
+  form.append("doc_name", docName);
+  form.append("lang", lang === "hi" ? "hi" : "en");
+  return multipart("/documents/check", form);
+}
+
+async function multipart<T>(path: string, form: FormData): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method: "POST", body: form });
+  } catch {
+    throw new ApiError(0, "network");
+  }
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail ?? detail; } catch { /* not JSON */ }
+    throw new ApiError(res.status, String(detail));
+  }
+  return res.json() as Promise<T>;
+}
+
+/** "This verdict looks wrong": eligibility fields only go with it. */
+export function sendFeedback(slug: string, verdict: Verdict, reason: string, profile: Profile): Promise<{ id: string }> {
+  if (USE_MOCK) return Promise.resolve({ id: "mock" });
+  return json("/feedback", { method: "POST", body: JSON.stringify({ slug, verdict_shown: verdict, reason, profile }) });
+}
+
+export interface AlertsConfig { push: boolean; vapid_public_key: string | null; whatsapp: boolean }
+
+export function alertsConfig(): Promise<AlertsConfig> {
+  if (USE_MOCK) return Promise.resolve({ push: false, vapid_public_key: null, whatsapp: false });
+  return json("/alerts/config");
+}
+
+export function alertsSubscribe(subscription: PushSubscriptionJSON, profile: Profile, lang: Lang): Promise<{ id: string }> {
+  return json("/alerts/subscribe", { method: "POST", body: JSON.stringify({
+    channel: "push", endpoint: JSON.stringify(subscription), profile, lang: lang === "hi" ? "hi" : "en" }) });
+}
+
+export async function alertsUnsubscribe(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/alerts/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+  if (!res || (!res.ok && res.status !== 404)) throw new ApiError(res?.status ?? 0, "unsubscribe failed");
+}
+
+export interface BatchTotals { beneficiaries: number; with_eligible: number; eligible_total: number;
+  by_group: Record<string, { beneficiaries: number; with_eligible: number; eligible_total: number }>;
+  top_schemes: { slug: string; name: string; beneficiaries: number }[] }
+
+export function saveBatch(rows: { ref?: string; group?: string; profile: Profile }[], label: string, lang: Lang)
+  : Promise<{ id: string; totals: BatchTotals }> {
+  return json("/batches", { method: "POST", body: JSON.stringify({ rows, label, lang: lang === "hi" ? "hi" : "en" }) });
+}
+
+export function batchPdfUrl(id: string): string {
+  return apiUrl(`/batches/${encodeURIComponent(id)}/pdf`);
+}
+
+export interface ReviewItem { slug: string; name: string; state?: string | null; verification?: string | null;
+  extracted_by?: string | null; criteria: Record<string, unknown>; source_url?: string | null; feedback: number }
+export interface ReviewQueue { counts: Record<string, number>; drafts: ReviewItem[]; changed_since_verification: ReviewItem[];
+  feedback: { slug: string; count: number; verdicts: Record<string, number>;
+    latest: { reason: string; verdict_shown?: string; created_at?: string }[] }[] }
+
+export function adminReview(token: string): Promise<ReviewQueue> {
+  return json("/admin/review", { headers: { "X-Admin-Token": token } });
+}
+
+export function adminDecide(token: string, slug: string, action: "approve" | "edit" | "reject",
+  criteria?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return json(`/admin/review/${encodeURIComponent(slug)}`, { method: "POST", headers: { "X-Admin-Token": token },
+    body: JSON.stringify({ action, criteria }) });
+}
+
+/** Friendly text for an API error (429 = rate limit, 0 = no network). */
+export function errorText(e: unknown, lang: string): string {
+  const hi = lang === "hi";
+  if (e instanceof ApiError) {
+    if (e.status === 429) return hi ? "अभी बहुत सारे अनुरोध हैं। कृपया एक मिनट रुककर फिर कोशिश करें।" : "Too many requests right now. Please wait a minute and try again.";
+    if (e.status === 0) return hi ? "सर्वर तक नहीं पहुँच पाए। इंटरनेट जाँचें।" : "Can't reach the server. Check your internet.";
+    if (e.status === 503) return hi ? "यह सुविधा अभी सर्वर पर चालू नहीं है।" : "This feature isn't switched on on the server yet.";
+    if (e.status < 500 && e.message) return e.message;
+  }
+  return hi ? "कुछ गड़बड़ हुई। कृपया फिर कोशिश करें।" : "Something went wrong. Please try again.";
+}
+
+export function health(): Promise<{ status: string; version: string; db: boolean; store: string; llm: string }> {
+  return json("/health");
+}
+
+export function adminIngestStatus(token: string): Promise<{ running: boolean; last: unknown }> {
+  return json("/admin/ingest", { headers: { "X-Admin-Token": token } });
+}
+
+export function adminIngest(token: string, body: { source: "hf" | "scraper"; slugs?: string[]; state?: string; limit?: number })
+  : Promise<{ accepted: boolean; source: string }> {
+  return json("/admin/ingest", { method: "POST", headers: { "X-Admin-Token": token }, body: JSON.stringify(body) });
+}
+
+export interface SearchHit { slug: string; name: string; section: string; lang: string; text: string; score: number;
+  source_url?: string | null; scores?: Record<string, number> }
+
+export function searchDebug(query: string, mode: "vector" | "hybrid" | "rerank", state?: string, k = 5)
+  : Promise<{ hits: SearchHit[]; [k: string]: unknown }> {
+  return json("/search", { method: "POST", body: JSON.stringify({ query, mode, state: state || undefined, k }) });
+}
+
+export interface SavedBatch { id: string; label: string; created_at: string; totals: BatchTotals & { top_schemes: { slug: string; name: string; beneficiaries: number }[] };
+  results: { ref: string; group: string | null; profile: Profile; counts: { eligible: number; maybe: number };
+    money: { eligible_total: number }; eligible: { slug: string; name: string; benefit_amount?: number | null; documents_required?: string[] }[];
+    maybe: { slug: string; name: string }[] }[] }
+
+export function getBatch(id: string): Promise<SavedBatch> {
+  return json(`/batches/${encodeURIComponent(id)}`);
 }

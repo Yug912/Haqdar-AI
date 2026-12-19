@@ -3,11 +3,11 @@ import type { Profile } from "./types";
 
 const NUMERIC = new Set(["age", "annual_income", "land_acres"]);
 const BOOLEAN = new Set(["bpl", "disability", "minority"]);
-const ALLOWED = new Set(["ref", "state", "age", "gender", "occupation", "annual_income", "land_acres",
+const ALLOWED = new Set(["ref", "group", "state", "age", "gender", "occupation", "annual_income", "land_acres",
   "social_category", "disability", "bpl", "marital_status", "residence", "minority"]);
 
 /** Minimal CSV: header row, comma-separated, optional double quotes. Unknown columns (e.g. name) are dropped. */
-export function parseCsv(text: string): (Profile & { ref?: string })[] {
+export function parseCsv(text: string): (Profile & { ref?: string; group?: string })[] {
   const rows = text.trim().split(/\r?\n/).filter((l) => l.trim());
   if (rows.length < 2) return [];
   const split = (l: string) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || [])
@@ -23,6 +23,6 @@ export function parseCsv(text: string): (Profile & { ref?: string })[] {
       else if (BOOLEAN.has(h)) p[h] = /^(y|yes|true|1|haan|हाँ)$/i.test(v);
       else p[h] = v;
     });
-    return p as Profile & { ref?: string };
+    return p as Profile & { ref?: string; group?: string };
   });
 }

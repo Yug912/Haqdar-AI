@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePrefs } from "@/components/Prefs";
+import { CalendarButton, DocCheck, NearestOffice } from "@/components/SchemeActions";
 import { formatDate, VerificationBadge } from "@/components/SchemeCard";
 import { scheme as fetchScheme } from "@/lib/api";
 import { FIELD_LABELS } from "@/lib/i18n";
@@ -60,6 +61,7 @@ export function SchemeView() {
           {s.closed ? t.closedOn : t.closesOn}: {formatDate(s.closes_on, lang)}
         </p>
       )}
+      <CalendarButton slug={s.slug} deadline={s.closes_on} closed={s.closed} />
       {s.benefits && <p className="card text-stone-800">{s.benefits}</p>}
 
       {s.evidence && Object.keys(s.evidence).length > 0 && (
@@ -110,10 +112,13 @@ export function SchemeView() {
                 <input type="checkbox" checked={!!done[d]} onChange={() => toggle(d)} className="h-6 w-6 accent-emerald-700" />
                 <span className={done[d] ? "text-stone-500 line-through" : ""}>{d}</span>
               </label>
+              <DocCheck slug={s.slug} doc={d} />
             </li>
           ))}
         </ul>
       </section>
+
+      <NearestOffice defaultState={s.state} />
 
       <div className="flex flex-col gap-2">
         {s.source_url && (
