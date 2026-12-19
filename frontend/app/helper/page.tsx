@@ -16,10 +16,10 @@ const SAMPLE = `ref,group,state,age,gender,occupation,annual_income,bpl,social_c
 const SL = {
   en: { save: "Save batch", label: "Batch name (e.g. Camp 14 Dec, no personal names)", saved: "Saved for 30 days",
         pdf: "Download PDF", total: "Total", group: "Group", people: "People", withElig: "With a scheme", money: "₹/year",
-        dashboard: "Village dashboard", groupHelp: "Optional column group = village, ward or SHG: totals are shown per group." },
+        dashboard: "Village dashboard", groupHelp: "Optional columns: group = village, ward or SHG (totals per group); applied = schemes already applied for; documents = documents the person has (separate with ;)." },
   hi: { save: "बैच सेव करें", label: "बैच का नाम (जैसे कैंप 14 दिसंबर, किसी का नाम नहीं)", saved: "30 दिन के लिए सेव",
         pdf: "PDF डाउनलोड करें", total: "कुल", group: "समूह", people: "लोग", withElig: "जिन्हें योजना मिली", money: "₹/साल",
-        dashboard: "गाँव डैशबोर्ड", groupHelp: "वैकल्पिक कॉलम group = गाँव, वार्ड या SHG: कुल योग हर समूह के लिए दिखते हैं।" },
+        dashboard: "गाँव डैशबोर्ड", groupHelp: "वैकल्पिक कॉलम: group = गाँव, वार्ड या SHG (हर समूह का योग); applied = जिन योजनाओं में आवेदन हो चुका; documents = व्यक्ति के पास मौजूद दस्तावेज़ (; से अलग करें)।" },
 };
 
 
@@ -35,7 +35,7 @@ export default function HelperPage() {
   const sl = SL[lang];
 
   async function save() {
-    const rows = parseCsv(csv).map(({ ref, group, ...profile }) => ({ ref, group, profile }));
+    const rows = parseCsv(csv).map(({ ref, group, applied, documents, ...profile }) => ({ ref, group, profile, applied, documents }));
     if (!rows.length) return;
     setBusy(true);
     setSaveErr(null);
@@ -54,7 +54,7 @@ export default function HelperPage() {
   }
 
   async function run() {
-    const profiles = parseCsv(csv).map(({ group: _g, ...p }) => p);
+    const profiles = parseCsv(csv).map(({ group: _g, applied: _a, documents: _d, ...p }) => p);
     if (!profiles.length) return;
     setBusy(true);
     setError(false);

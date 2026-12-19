@@ -7,6 +7,7 @@ import { usePrefs } from "@/components/Prefs";
 import { CalendarButton, DocCheck, NearestOffice } from "@/components/SchemeActions";
 import { formatDate, VerificationBadge } from "@/components/SchemeCard";
 import { StuckFlow } from "@/components/StuckFlow";
+import { TrackButton } from "@/components/TrackButton";
 import { USE_MOCK } from "@/lib/api";
 import { scheme as fetchScheme } from "@/lib/api";
 import { FIELD_LABELS } from "@/lib/i18n";
@@ -19,6 +20,8 @@ export function SchemeView() {
   const [error, setError] = useState(false);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const key = `haqdar.checklist.${slug}`;
+  const [stuckOpen, setStuckOpen] = useState(false);
+  useEffect(() => { if (location.hash === "#stuck") setStuckOpen(true); }, []);
 
   useEffect(() => {
     try { setDone(JSON.parse(localStorage.getItem(key) || "{}")); } catch { setDone({}); }
@@ -123,7 +126,7 @@ export function SchemeView() {
       <NearestOffice defaultState={s.state} />
 
       {!USE_MOCK && (
-        <details className="card" id="stuck">
+        <details className="card" id="stuck" open={stuckOpen}>
           <summary className="cursor-pointer font-semibold">
             {lang === "hi" ? "⏳ आवेदन अटका है? आगे के कदम और RTI" : "⏳ Application stuck? Next steps and RTI"}
           </summary>
@@ -135,6 +138,7 @@ export function SchemeView() {
         {s.source_url && (
           <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{t.officialLink} ↗</a>
         )}
+        <TrackButton slug={s.slug} name={s.name} amount={s.benefit_amount} />
         <Link href={`/grievance?slug=${encodeURIComponent(s.slug)}`} className="btn-secondary">{t.grievanceLink}</Link>
         <Link href={`/rejected?slug=${encodeURIComponent(s.slug)}`} className="btn-secondary">
           {lang === "hi" ? "क्या आपका आवेदन अस्वीकार हुआ? कारण समझें →" : "Was your application rejected? Decode the reason →"}

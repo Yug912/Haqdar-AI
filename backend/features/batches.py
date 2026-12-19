@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from backend.features.doc_unlock import clean_have
 from backend.features.household import _summary
 from backend.rag.store import Store
 
@@ -49,8 +50,11 @@ def create(store: Store, rows: List[Dict[str, Any]], label: str = "", lang: str 
         if st not in cache:
             cache[st] = store.list_schemes(state=st)
         res = _summary(profile, cache[st], lang, top=15)
-        clean.append({"ref": ref, "group": group, "profile": profile})
+        applied = [str(a)[:200] for a in (row.get("applied") or [])][:30]
+        have = clean_have(row.get("documents") or [])
+        clean.append({"ref": ref, "group": group, "profile": profile, "applied": applied, "documents": have})
         results.append({"ref": ref, "group": group, "profile": profile, "counts": res["counts"],
+                        "applied": applied, "documents": have,
                         "money": res["money"], "maybe": [{"slug": s["slug"], "name": s["name"]} for s in res["maybe"]],
                         "eligible": [{k: s.get(k) for k in ("slug", "name", "benefit_amount", "documents_required",
                                                              "source_url", "closes_on")} for s in res["eligible"]]})

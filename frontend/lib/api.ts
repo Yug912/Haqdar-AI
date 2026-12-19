@@ -77,7 +77,14 @@ export async function* chat(message: string, opts: { lang?: Lang | "auto"; sessi
 export function eligibility(profile: Profile, lang: Lang = "en"): Promise<EligibilityResponse> {
   if (USE_MOCK) return mockEligibility(profile);
   // 300: enough to include ruled-out schemes for "why not" + nearest match
-  return json("/eligibility", { method: "POST", body: JSON.stringify({ profile, lang, limit: 300 }) });
+  return json<EligibilityResponse>("/eligibility", { method: "POST", body: JSON.stringify({ profile, lang, limit: 300 }) })
+    .catch(async (e) => {
+      if (!(e instanceof ApiError) || e.status !== 0) throw e;
+      const { offlineEligibility } = await import("./offline");     // no network: the on-phone rule engine
+      const res = await offlineEligibility(profile, lang);
+      if (!res) throw e;
+      return res;
+    });
 }
 
 export async function scheme(slug: string): Promise<SchemeDetail | null> {
@@ -143,7 +150,13 @@ export function checkMessage(text: string, lang: "en" | "hi" = "en"): Promise<Ch
       advice: official ? "This matches an official scheme." : "We couldn't find this scheme in official data.",
     });
   }
-  return json("/check", { method: "POST", body: JSON.stringify({ text, lang }) });
+  return json<CheckResult>("/check", { method: "POST", body: JSON.stringify({ text, lang }) }).catch(async (e) => {
+    if (!(e instanceof ApiError) || e.status !== 0) throw e;
+    const { offlineCheck } = await import("./offline");
+    const res = await offlineCheck(text, lang);
+    if (!res) throw e;
+    return res;
+  });
 }
 
 export function coverage(): Promise<Coverage> {
@@ -252,7 +265,7 @@ export interface BatchTotals { beneficiaries: number; with_eligible: number; eli
   by_group: Record<string, { beneficiaries: number; with_eligible: number; eligible_total: number }>;
   top_schemes: { slug: string; name: string; beneficiaries: number }[] }
 
-export function saveBatch(rows: { ref?: string; group?: string; profile: Profile }[], label: string, lang: Lang)
+export function saveBatch(rows: { ref?: string; group?: string; profile: Profile; applied?: string[]; documents?: string[] }[], label: string, lang: Lang)
   : Promise<{ id: string; totals: BatchTotals }> {
   return json("/batches", { method: "POST", body: JSON.stringify({ rows, label, lang: lang === "hi" ? "hi" : "en" }) });
 }

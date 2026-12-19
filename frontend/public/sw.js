@@ -1,5 +1,5 @@
-// Service worker: cache the app shell so it opens offline; answers always need the network.
-const CACHE = "haqdar-shell-v2";
+// Service worker: cache the app shell so it opens offline, plus the offline eligibility bundle (F25).
+const CACHE = "haqdar-shell-v3";
 const SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -8,7 +8,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.startsWith("haqdar-offline")).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -16,6 +16,14 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  if (req.method === "GET" && url.pathname.endsWith("/criteria/export")) {
+    // F25 offline bundle (any origin): network first, the last copy when offline
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open("haqdar-offline-v1").then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.open("haqdar-offline-v1").then((c) => c.match(req)).then((r) => r || Response.error())));
+    return;
+  }
   if (req.method !== "GET" || url.origin !== location.origin) return; // API calls go straight to the network
   if (req.mode === "navigate") {
     e.respondWith(

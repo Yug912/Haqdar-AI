@@ -4,10 +4,12 @@ import type { Profile } from "./types";
 const NUMERIC = new Set(["age", "annual_income", "land_acres"]);
 const BOOLEAN = new Set(["bpl", "disability", "minority"]);
 const ALLOWED = new Set(["ref", "group", "state", "age", "gender", "occupation", "annual_income", "land_acres",
-  "social_category", "disability", "bpl", "marital_status", "residence", "minority"]);
+  "social_category", "disability", "bpl", "marital_status", "residence", "minority", "applied", "documents"]);
+const LIST = new Set(["applied", "documents"]);   // semicolon-separated: scheme slugs / names, documents the person has
 
 /** Minimal CSV: header row, comma-separated, optional double quotes. Unknown columns (e.g. name) are dropped. */
-export function parseCsv(text: string): (Profile & { ref?: string; group?: string })[] {
+export type CsvRow = Profile & { ref?: string; group?: string; applied?: string[]; documents?: string[] };
+export function parseCsv(text: string): CsvRow[] {
   const rows = text.trim().split(/\r?\n/).filter((l) => l.trim());
   if (rows.length < 2) return [];
   const split = (l: string) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || [])
@@ -19,10 +21,11 @@ export function parseCsv(text: string): (Profile & { ref?: string; group?: strin
     head.forEach((h, i) => {
       const v = cells[i];
       if (!ALLOWED.has(h) || v === undefined || v === "") return;
-      if (NUMERIC.has(h)) { const n = Number(v.replace(/,/g, "")); if (!Number.isNaN(n)) p[h] = n; }
+      if (LIST.has(h)) p[h] = v.split(";").map((x) => x.trim()).filter(Boolean);
+      else if (NUMERIC.has(h)) { const n = Number(v.replace(/,/g, "")); if (!Number.isNaN(n)) p[h] = n; }
       else if (BOOLEAN.has(h)) p[h] = /^(y|yes|true|1|haan|हाँ)$/i.test(v);
       else p[h] = v;
     });
-    return p as Profile & { ref?: string; group?: string };
+    return p as CsvRow;
   });
 }

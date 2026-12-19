@@ -144,6 +144,7 @@ export interface EligibilityResponse {
   schemes: EligibilityItem[];
   follow_up: FollowUp | null;
   money?: Money | null;
+  offline?: { generated: string };     // answered on this phone by lib/engine.ts (F25)
 }
 
 export interface CheckResult {

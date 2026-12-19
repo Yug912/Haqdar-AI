@@ -103,6 +103,13 @@ class SavedBatchRow(BaseModel):
     ref: Optional[str] = Field(None, max_length=40)        # the worker's row number / code, never a name
     group: Optional[str] = Field(None, max_length=60)      # village, ward, camp: totals are given per group
     profile: Profile
+    applied: List[str] = Field(default_factory=list, max_length=30)     # scheme slugs / names already applied for
+    documents: List[str] = Field(default_factory=list, max_length=40)   # documents the person has (any language)
+
+
+class DashboardRequest(BaseModel):
+    ids: List[str] = Field(..., min_length=1, max_length=50)
+    lang: Literal["en", "hi"] = "en"
 
 
 class SavedBatchRequest(BaseModel):

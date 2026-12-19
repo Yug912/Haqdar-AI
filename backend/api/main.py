@@ -43,7 +43,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse,
                                  DocumentsUnlockRequest, EligibilityRequest, EligibilityResponse, FeedbackRequest,
-                                 ForecastRequest, GrievanceRequest, HouseholdRequest, IngestRequest, PlanRequest,
+                                 DashboardRequest, ForecastRequest, GrievanceRequest, HouseholdRequest, IngestRequest, PlanRequest,
                                  RejectionRequest, ReviewDecision, RtiRequest, SavedBatchRequest, ScamCheckRequest,
                                  SearchRequest)
 from backend.features.household import closing
@@ -267,8 +267,23 @@ def offices(state: Optional[str] = None, district: Optional[str] = None, lat: Op
 @app.post("/batches")
 def batches_create(req: SavedBatchRequest) -> Dict[str, Any]:
     from backend.features import batches
-    rows = [{"ref": r.ref, "group": r.group, "profile": r.profile.model_dump(exclude_none=True)} for r in req.rows]
+    rows = [{"ref": r.ref, "group": r.group, "profile": r.profile.model_dump(exclude_none=True),
+             "applied": [a[:200] for a in r.applied], "documents": [d[:100] for d in r.documents]} for r in req.rows]
     return batches.create(get_store(), rows, req.label or "", req.lang)
+
+
+@app.post("/batches/dashboard")
+def batches_dashboard(req: DashboardRequest) -> Dict[str, Any]:
+    """Unclaimed-benefits dashboard over saved batches: per group, only groups of 10+ people (no individual rows)."""
+    from backend.features.dashboard import dashboard
+    return dashboard(get_store(), req.ids, req.lang)
+
+
+@app.post("/batches/dashboard/pdf")
+def batches_dashboard_pdf(req: DashboardRequest):
+    from backend.features.dashboard import dashboard, report_pdf
+    return Response(report_pdf(dashboard(get_store(), req.ids, "en")), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="haqdar-village-report.pdf"'})
 
 
 @app.get("/batches/{batch_id}")
@@ -493,6 +508,29 @@ def portal_windows(state: Optional[str] = None, lang: str = "en", slugs: Optiona
     from backend.features.portal_windows import windows_for
     return windows_for(get_store(), state, lang=lang,
                        slugs=[x for x in (slugs or "").split(",") if x.strip()] or None)
+
+
+# ---------------------------------------------------------------- reach (F23-F26)
+_bundle_cache: Dict[str, tuple] = {}
+
+
+@app.get("/criteria/export")
+def criteria_export(request: Request, state: Optional[str] = None):
+    """Compact criteria + names + amounts (central + one state's schemes) for offline verdicts in the browser.
+    gzip when the client accepts it; cached in memory for 6 hours and by browsers / the service worker for a day."""
+    import gzip
+    import time
+    from backend.features.offline import bundle
+    key = (state or "").strip().lower()
+    hit = _bundle_cache.get(key)
+    if not hit or time.time() - hit[0] > 6 * 3600:
+        raw = json.dumps(bundle(get_store(), state), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        hit = (time.time(), raw, gzip.compress(raw, 6))
+        _bundle_cache[key] = hit
+    headers = {"Cache-Control": "public, max-age=86400", "Vary": "Accept-Encoding"}
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(hit[2], media_type="application/json", headers=headers | {"Content-Encoding": "gzip"})
+    return Response(hit[1], media_type="application/json", headers=headers)
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

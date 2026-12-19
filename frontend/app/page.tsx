@@ -20,7 +20,7 @@ interface Msg {
 }
 
 export default function Home() {
-  const { lang, t } = usePrefs();
+  const { lang, t, sahayak } = usePrefs();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [fromVoice, setFromVoice] = useState(false);
@@ -112,6 +112,12 @@ export default function Home() {
       {msgs.length === 0 && (
         <section className="space-y-4">
           <p className="text-lg text-stone-700">{t.subtitle}</p>
+          {sahayak && (
+            <a href="/sahayak" className="card flex items-center gap-4 border-2 border-emerald-500 bg-emerald-50 text-xl font-bold text-emerald-900">
+              <span className="text-5xl" aria-hidden>🙋</span>
+              {lang === "hi" ? "बोलकर पूछें: मुझे कौन सी योजनाएँ मिल सकती हैं?" : "Ask by voice: which schemes can I get?"}
+            </a>
+          )}
           <PortalStrip />
           <NewForYou />
           {savedLink && <a href={savedLink} className="btn-primary">{t.useSaved} →</a>}

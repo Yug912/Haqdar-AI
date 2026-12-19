@@ -32,7 +32,11 @@ function Result() {
 
   useEffect(() => {
     if (!profile) return;
-    eligibility(profile, lang).then(setData).catch(() => setError(true));
+    eligibility(profile, lang).then((d) => {
+      setData(d);
+      if (d.money) import("@/lib/tracker").then((m) => m.rememberEligibleTotal(d.money?.eligible_total ?? 0));
+      if (!d.offline) import("@/lib/offline").then((m) => m.primeOffline(profile.state));   // ready for next time offline
+    }).catch(() => setError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.get("p"), lang]);
 
@@ -53,6 +57,12 @@ function Result() {
       </div>
       {error && <p className="card text-rose-800">{t.errNetwork}</p>}
       {!data && !error && <p className="animate-pulse text-stone-500">{t.thinking}</p>}
+      {data?.offline && (
+        <p role="status" className="card border-amber-300 bg-amber-50 text-sm text-amber-900">
+          {lang === "hi" ? "📴 ऑफ़लाइन नतीजा, आँकड़े आख़िरी बार अपडेट: " : "📴 Offline result, last updated "}
+          {formatDate(data.offline.generated.slice(0, 10), lang)}
+        </p>
+      )}
       {data && <MoneyBanner money={data.money} />}
       {data && <JourneyLinks profile={profile} />}
       {data && <ConflictsPanel profile={profile} />}

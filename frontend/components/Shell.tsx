@@ -6,7 +6,7 @@ import { USE_MOCK } from "@/lib/api";
 import { usePrefs } from "./Prefs";
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { lang, setLang, large, setLarge, t } = usePrefs();
+  const { lang, setLang, large, setLarge, sahayak, setSahayak, t } = usePrefs();
   const [online, setOnline] = useState(true);
 
   useEffect(() => {
@@ -34,6 +34,15 @@ export function Shell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSahayak(!sahayak)}
+            aria-pressed={sahayak}
+            className={`btn-chip ${sahayak ? "bg-emerald-700 text-white" : ""}`}
+            title={lang === "hi" ? "सहायक मोड: बड़े चित्र, बोलकर सवाल-जवाब" : "Sahayak mode: big pictures, spoken questions"}
+          >
+            🙋<span className="sr-only">Sahayak</span>
+          </button>
           <button
             type="button"
             onClick={() => setLarge(!large)}
@@ -65,6 +74,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="no-print flex flex-wrap gap-x-4 gap-y-1 border-b border-stone-100 px-4 py-2 text-sm">
         <Link href="/browse" className="text-emerald-800 underline-offset-2 hover:underline">{t.navBrowse}</Link>
         <Link href="/check" className="text-emerald-800 underline-offset-2 hover:underline">{t.navCheck}</Link>
+        <Link href="/applications" className="text-emerald-800 underline-offset-2 hover:underline">{lang === "hi" ? "मेरे आवेदन" : "My applications"}</Link>
         <Link href="/rejected" className="text-emerald-800 underline-offset-2 hover:underline">{lang === "hi" ? "अस्वीकृत?" : "Rejected?"}</Link>
         <Link href="/windows" className="text-emerald-800 underline-offset-2 hover:underline">{lang === "hi" ? "पोर्टल तारीख़ें" : "Portal dates"}</Link>
         <Link href="/family" className="text-emerald-800 underline-offset-2 hover:underline">{t.navFamily}</Link>
