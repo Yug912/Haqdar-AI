@@ -41,8 +41,9 @@ from backend.core.states import normalise_state  # noqa: E402
 from backend.rag.indexer import content_hash, index_scheme  # noqa: E402
 from backend.rag.store import Store, get_store  # noqa: E402
 from ingest import scraper  # noqa: E402
-from ingest.criteria import criteria_from_tags, extract_criteria, merge_criteria  # noqa: E402
+from ingest.criteria import criteria_from_tags, extract_criteria, is_protected, merge_criteria  # noqa: E402
 from ingest.parse import parse_raw  # noqa: E402
+from ingest.retained import is_retained  # noqa: E402
 
 STATE = os.environ.get("HAQDAR_STATE", "any")   # "any" = central + every state; or one state name
 STALE_AFTER_DAYS = 30
@@ -100,7 +101,8 @@ def process_slug(slug: str, store: Store, langs: Iterable[str] = ("en",)) -> Dic
     if not first:
         return {"slug": slug, "status": "missing_raw"}
     if first.get("status") == "not_found":
-        return {"slug": slug, "status": "not_found"}
+        # A scheme myScheme dropped but the government still runs stays active (ingest/retained_schemes.json).
+        return {"slug": slug, "status": "retained" if is_retained(slug) else "not_found"}
     if first.get("status") != "ok":
         return {"slug": slug, "status": "fetch_failed"}  # transient: keep the scheme as it is
     rec = parse_raw({k: v for k, v in raws.items() if v})
@@ -133,7 +135,7 @@ def process_slug(slug: str, store: Store, langs: Iterable[str] = ("en",)) -> Dic
             crit = dict(crit, states=["ALL"] if scheme["state"] == "ALL" else [scheme["state"]])
             store.set_criteria(slug, crit)
         # Schemes loaded before the official tags existed get them once (hand-verified ones are kept).
-        if info and existing.get("verification") != "verified" and \
+        if info and not is_protected(existing) and \
                 "myscheme_tags" not in str(crit.get("_extracted_by", "")):
             crit = scheme_criteria(slug, dict(scheme, criteria=crit), rec["sections"].get("en", {}))
             store.set_criteria(slug, crit)
@@ -146,8 +148,9 @@ def process_slug(slug: str, store: Store, langs: Iterable[str] = ("en",)) -> Dic
             store.update_meta(slug, meta)
         return {"slug": slug, "status": "unchanged"}
 
-    # New or changed: re-derive criteria and re-embed this scheme. Hand-verified criteria are kept.
-    if existing and existing.get("verification") == "verified" and existing.get("criteria"):
+    # New or changed: re-derive criteria and re-embed this scheme. Verified and hand-written criteria are kept
+    # (a verified scheme turns "stale" below so a person re-checks it).
+    if existing and is_protected(existing) and existing.get("criteria"):
         scheme["criteria"] = existing["criteria"]
     else:
         scheme["criteria"] = scheme_criteria(slug, scheme, rec["sections"].get("en", {}))
@@ -228,7 +231,7 @@ def run(slugs: Optional[List[str]] = None, store: Optional[Store] = None, fetch:
     gone = set(by_status.get("not_found", []))
     if full_run and fetch:  # absence only means "removed" when we actually re-discovered the site
         seen = set(discovered)
-        gone |= {s["slug"] for s in store.list_schemes() if s["slug"] not in seen}
+        gone |= {s["slug"] for s in store.list_schemes() if s["slug"] not in seen and not is_retained(s["slug"])}
     inactive = store.mark_inactive(sorted(gone))
     stale = mark_stale(store)
 
@@ -343,7 +346,7 @@ def finalize(reports: List[Dict[str, Any]], discovered: Optional[List[str]] = No
     gone: List[str] = []
     if discovered:
         seen = set(discovered)
-        gone = sorted(s["slug"] for s in store.list_schemes() if s["slug"] not in seen)
+        gone = sorted(s["slug"] for s in store.list_schemes() if s["slug"] not in seen and not is_retained(s["slug"]))
         inactive += store.mark_inactive(gone)
     stale = mark_stale(store)
     failed: Dict[str, List[str]] = {}

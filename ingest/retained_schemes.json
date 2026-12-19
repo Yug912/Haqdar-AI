@@ -1,0 +1,10 @@
+{
+  "_about": "Schemes myScheme.gov.in no longer publishes that are still running. The nightly refresh does not mark these inactive when myScheme answers 'not found'; `python -m ingest.retained load` (re)loads them from the committed corpus with the official source below. Add a slug only with an official .gov.in / .nic.in page that shows the scheme is live, and re-check it when you touch this file.",
+  "ssy": {
+    "name": "Sukanya Samriddhi Yojana",
+    "source_url": "https://www.nsiindia.gov.in/InternalPage.aspx?Id_Pk=89",
+    "source_name": "National Savings Institute, Ministry of Finance: Sukanya Samriddhi Account Scheme",
+    "why": "myScheme's scheme API returns data: null for slug 'ssy' and the search listing has no Sukanya Samriddhi entry (checked 19 Dec 2026), so the scraper saved it as not_found and refresh marked it inactive.",
+    "checked": "2026-12-19"
+  }
+}

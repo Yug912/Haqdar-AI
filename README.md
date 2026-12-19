@@ -358,7 +358,7 @@ The live setup is two Vercel projects (API + frontend) on free tiers:
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Database | Supabase (Postgres 17 + pgvector), **Session pooler** URL | the direct `db.<ref>.supabase.co` host is IPv6-only |
+| Database | Supabase (Postgres 17 + pgvector), **Transaction pooler** URL (port **6543**) | recommended for the serverless API: each Vercel instance opens its own connections, and the session pooler (5432) caps them, which caused the 30 s `PoolTimeout` tail in the load test. [backend/rag/store.py](backend/rag/store.py) turns prepared statements off automatically for `:6543` (or `DB_TRANSACTION_POOLER=1`). Use the session pooler (5432) only for long jobs that need session state; the direct `db.<ref>.supabase.co` host is IPv6-only |
 | Cache + rate limit | Upstash Redis via its REST API (`UPSTASH_REDIS_REST_URL` / `_TOKEN`) | `REDIS_URL` also works |
 | LLM | Gemini `gemini-3.5-flash-lite` for everything, `gemini-3.1-flash-lite` as fallback | measured free tier (27 Nov 2026): flash-lite 15 requests/min; `gemini-3.5-flash` only 5/min and **20/day**, so it isn't used |
 | Embeddings | `multilingual-e5-small` (`EMBED_PROVIDER=e5`, `E5_BACKEND=onnx` on the API) | free: no quota. Documents are embedded on the nightly runner (or locally); the API embeds queries in-process (~10 ms; the 118 MB model downloads at cold start, so keep-warm also sends one search). Gemini embeddings (1,000 texts/day free) remain as a fallback provider |

@@ -25,6 +25,16 @@ MARITAL = ["never_married", "married", "widowed", "divorced", "separated"]
 KEYS = ["states", "age", "gender", "occupation", "land_acres", "annual_income", "social_category",
         "disability", "bpl", "marital_status", "residence", "minority"]
 
+# Criteria a person wrote: drafts from ingest/criteria_drafts.json, checklist imports and admin edits. No
+# automatic pass (nightly refresh, criteria_batch) may overwrite these; only a person changes them.
+HUMAN_SOURCES = ("manual-draft", "human", "admin-edit")
+
+
+def is_protected(scheme: Dict[str, Any]) -> bool:
+    """True when the scheme's criteria were verified or written by a person (keep them as they are)."""
+    crit = scheme.get("criteria") or {}
+    return scheme.get("verification") == "verified" or crit.get("_extracted_by") in HUMAN_SOURCES
+
 # myScheme facet value -> our vocabulary (ingest.scraper.list_tags collects the facets)
 TAG_OCCUPATION = {
     "Farmer": "farmer", "Dairy Farmer": "dairy_farmer", "Construction Worker": "construction_worker",

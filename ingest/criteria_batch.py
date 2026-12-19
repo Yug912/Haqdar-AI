@@ -2,7 +2,8 @@
 
 Official myScheme tags already give gender, caste, occupation, marital status, BPL, ... for free.
 This pass adds what only the text says (income and land limits, age where the listing has none) and the
-benefit amount. Hand-verified criteria are never touched; tagged fields keep the official value.
+benefit amount. Verified and hand-written criteria (drafts, checklist imports, admin edits) are never
+touched; tagged fields keep the official value.
 
     python -m ingest.criteria_batch --max-calls 200          # ~1,000 schemes, about 15 min at 15 calls/min
     python -m ingest.criteria_batch --state Bihar            # one state's schemes first
@@ -22,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.rag.store import get_store  # noqa: E402
 from ingest import scraper  # noqa: E402
-from ingest.criteria import extract_criteria_batch, merge_criteria  # noqa: E402
+from ingest.criteria import extract_criteria_batch, is_protected, merge_criteria  # noqa: E402
 from ingest.parse import parse_raw  # noqa: E402
 
 CALLS_PER_MINUTE = int(os.environ.get("LLM_CALLS_PER_MINUTE", "12"))   # flash-lite free tier: 15/min
@@ -44,7 +45,9 @@ def todo(state: Optional[str] = None) -> List[Dict[str, Any]]:
     out = []
     for s in get_store().list_schemes(state=state if state and state != "any" else None):
         crit = s.get("criteria") or {}
-        if s.get("verification") == "verified" or "llm" in str(crit.get("_extracted_by", "")):
+        # Hand-drafted ("manual-draft"), checklist ("human") and admin-edited criteria are a person's work:
+        # overwriting them is what dropped live eligibility accuracy to 54%.
+        if is_protected(s) or "llm" in str(crit.get("_extracted_by", "")):
             continue
         out.append(s)
     return out
