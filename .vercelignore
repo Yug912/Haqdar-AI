@@ -1,7 +1,7 @@
 # Backend API deploy (repo root): ship only what the API imports.
 .venv
 .env
-data
+/data
 frontend
 eval
 tests

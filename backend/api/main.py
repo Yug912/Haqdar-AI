@@ -20,6 +20,10 @@
     GET|POST /whatsapp/webhook  WhatsApp Cloud API bot (inert until WHATSAPP_* are set)
     GET  /coverage        schemes loaded per state, with rules, verified
     POST /admin/ingest    trigger re-crawl / re-load (X-Admin-Token)
+    GET  /documents/types, POST /documents/unlock   Document Unlock Map: which certificate unlocks the most ₹
+    POST /stacking        Benefit Stacking Optimizer: schemes that clash, and the best non-clashing set
+    POST /plan, /plan/pdf, /plan/ics   Haqdar Plan: dated week-by-week steps (PDF, calendar)
+    POST /forecast        Future Benefits Forecast: what opens / closes in the next N years, life events
     GET  /health          liveness, used to keep the free server warm
     GET  /metrics         usage counters for the free-tier watch
 
@@ -38,9 +42,9 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 
 from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse,
-                                 EligibilityRequest, EligibilityResponse, FeedbackRequest, GrievanceRequest,
-                                 HouseholdRequest, IngestRequest, ReviewDecision, SavedBatchRequest,
-                                 SearchRequest)
+                                 DocumentsUnlockRequest, EligibilityRequest, EligibilityResponse, FeedbackRequest,
+                                 ForecastRequest, GrievanceRequest, HouseholdRequest, IngestRequest, PlanRequest,
+                                 ReviewDecision, SavedBatchRequest, SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -314,6 +318,63 @@ def admin_review_decide(slug: str, req: ReviewDecision, x_admin_token: str = Hea
         return decide(get_store(), slug, req.action, req.criteria)
     except ReviewError as exc:
         raise HTTPException(404 if "not found" in str(exc) else 422, str(exc)) from None
+
+
+# ---------------------------------------------------------------- after "you are eligible" (F15-F18)
+@app.get("/documents/types")
+def documents_types(lang: str = "en") -> Dict[str, Any]:
+    """Canonical documents for the "I have these" checklist (trivial ones like a photo left out)."""
+    from backend.rules.documents import DOCS, label
+    return {"documents": [{"id": k, "label": label(k, lang), "label_en": d["en"], "label_hi": d["hi"]}
+                          for k, d in DOCS.items() if not d.get("trivial")]}
+
+
+@app.post("/documents/unlock")
+def documents_unlock(req: DocumentsUnlockRequest) -> Dict[str, Any]:
+    from backend.features.doc_unlock import unlock
+    return unlock(get_store(), req.profile.model_dump(exclude_none=True), req.have_documents, req.lang)
+
+
+@app.post("/stacking")
+def stacking(req: EligibilityRequest) -> Dict[str, Any]:
+    from backend.features.stacking import stack_for
+    return stack_for(get_store(), req.profile.model_dump(exclude_none=True), req.lang)
+
+
+def _plan(req: PlanRequest, lang: Optional[str] = None) -> Dict[str, Any]:
+    from datetime import date
+    from backend.features.plan import make_plan
+    return make_plan(get_store(), req.profile.model_dump(exclude_none=True), req.have_documents, lang or req.lang,
+                     district=req.district, start=date.fromisoformat(req.start) if req.start else None)
+
+
+@app.post("/plan")
+def plan(req: PlanRequest) -> Dict[str, Any]:
+    return _plan(req)
+
+
+@app.post("/plan/pdf")
+def plan_pdf_endpoint(req: PlanRequest):
+    from backend.features.plan import plan_pdf
+    return Response(plan_pdf(_plan(req, "en")), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="haqdar-plan.pdf"'})
+
+
+@app.post("/plan/ics")
+def plan_ics_endpoint(req: PlanRequest):
+    from backend.features.plan import plan_ics
+    ics = plan_ics(_plan(req), lang=req.lang if req.lang == "hi" else "en")
+    if ics is None:
+        raise HTTPException(404, "No upcoming deadlines in this plan.")
+    return Response(ics, media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="haqdar-plan-deadlines.ics"'})
+
+
+@app.post("/forecast")
+def forecast_endpoint(req: ForecastRequest) -> Dict[str, Any]:
+    from backend.features.forecast import forecast
+    members = [m.model_dump(exclude_none=True) for m in req.members]
+    return forecast(get_store(), req.profile.model_dump(exclude_none=True), members, req.years, req.event, req.lang)
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

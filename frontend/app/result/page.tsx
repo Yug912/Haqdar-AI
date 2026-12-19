@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AlertsOptIn } from "@/components/AlertsOptIn";
 import { FeedbackButton } from "@/components/FeedbackButton";
+import { ConflictsPanel, DocumentsTab, JourneyLinks } from "@/components/JourneyPanels";
 import { usePrefs } from "@/components/Prefs";
 import { DocumentReadiness, MoneyBanner } from "@/components/ResultExtras";
 import { SaveAndQr, WhatIf, WhyNot } from "@/components/ResultTools";
@@ -21,6 +22,7 @@ function Result() {
   const { lang, setLang, t } = usePrefs();
   const [data, setData] = useState<EligibilityResponse | null>(null);
   const [error, setError] = useState(false);
+  const [tab, setTab] = useState<"schemes" | "documents">("schemes");
   const profile = decodeProfile(params.get("p"));
 
   useEffect(() => {
@@ -52,8 +54,21 @@ function Result() {
       {error && <p className="card text-rose-800">{t.errNetwork}</p>}
       {!data && !error && <p className="animate-pulse text-stone-500">{t.thinking}</p>}
       {data && <MoneyBanner money={data.money} />}
-      {data && <DocumentReadiness schemes={data.schemes} />}
-      {data && ORDER.filter((v) => v !== "no").map((v) => {
+      {data && <JourneyLinks profile={profile} />}
+      {data && <ConflictsPanel profile={profile} />}
+      {data && (
+        <div className="flex overflow-hidden rounded-xl border border-stone-300" role="tablist">
+          {(["schemes", "documents"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`flex-1 px-3 py-2 font-medium ${tab === k ? "bg-emerald-700 text-white" : "bg-white text-stone-700"}`}>
+              {k === "schemes" ? (lang === "hi" ? "योजनाएँ" : "Schemes") : (lang === "hi" ? "📄 दस्तावेज़" : "📄 Documents")}
+            </button>
+          ))}
+        </div>
+      )}
+      {data && tab === "documents" && <DocumentsTab profile={profile} />}
+      {data && tab === "schemes" && <DocumentReadiness schemes={data.schemes} />}
+      {data && tab === "schemes" && ORDER.filter((v) => v !== "no").map((v) => {
         // the same scheme can be listed under several slugs: show each name once
         const seen = new Set<string>();
         const items = data.schemes.filter((s) => {
@@ -87,7 +102,7 @@ function Result() {
           </section>
         );
       })}
-      {data && <WhyNot schemes={data.schemes} />}
+      {data && tab === "schemes" && <WhyNot schemes={data.schemes} />}
       {data && <WhatIf profile={profile} base={data.schemes} />}
       <SaveAndQr profile={profile} />
       <AlertsOptIn profile={profile} />

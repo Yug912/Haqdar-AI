@@ -87,6 +87,9 @@ def run(max_calls: int = 200, state: Optional[str] = None, size: int = 5, log=pr
             official = {k: v for k, v in old.items() if not k.startswith("_")} if "myscheme_tags" in str(old.get("_extracted_by", "")) else {}
             merged = merge_criteria(official, {k: v for k, v in new.items() if not k.startswith("_")})
             merged["_extracted_by"] = ("myscheme_tags+" if official else "") + "llm"
+            for key in ("_documents", "_conflicts"):      # derived by ingest.documents / ingest.conflicts
+                if key in old:
+                    merged[key] = old[key]
             also = list(dict.fromkeys((old.get("_not_expressible") or []) + extra))
             if also:
                 merged["_not_expressible"] = also

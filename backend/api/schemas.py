@@ -190,3 +190,52 @@ class IngestRequest(BaseModel):
     slugs: Optional[List[str]] = None
     state: str = "any"   # "any" = central + every state; or one state name
     limit: int = 0
+
+
+# ---------------------------------------------------------------- after "you are eligible" (F15-F22)
+DocId = str   # canonical document id (backend/rules/documents.py) or free text, normalised on the server
+
+
+class DocumentsUnlockRequest(BaseModel):
+    profile: Profile
+    have_documents: List[DocId] = Field(default_factory=list, max_length=60)
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
+class PlanRequest(BaseModel):
+    profile: Profile
+    have_documents: List[DocId] = Field(default_factory=list, max_length=60)
+    lang: Literal["en", "hi", "hinglish"] = "en"
+    district: Optional[str] = Field(None, max_length=80)    # for the nearest office per step (never stored)
+    start: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")   # ISO date; default today
+
+
+class ForecastMember(Profile):
+    label: Optional[str] = Field(None, max_length=40)        # "Daughter", "Mother": a role, never a name
+
+
+class ForecastRequest(BaseModel):
+    profile: Profile
+    members: List[ForecastMember] = Field(default_factory=list, max_length=8)
+    years: int = Field(5, ge=1, le=10)
+    event: Optional[Literal["baby_born", "child_school_entry", "child_class_9", "marriage", "spouse_death",
+                            "turning_60", "job_loss", "disability"]] = None
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
+class RejectionRequest(BaseModel):
+    text: Optional[str] = Field(None, max_length=2000)
+    slug: Optional[str] = Field(None, max_length=200)
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
+class RtiRequest(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=200)
+    application_date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    application_ref_placeholder: str = Field("[application / reference number]", max_length=60)
+    lang: Literal["en", "hi"] = "en"
+
+
+class ScamCheckRequest(BaseModel):
+    text: str = Field(..., min_length=3, max_length=4000)
+    lang: Literal["en", "hi"] = "en"

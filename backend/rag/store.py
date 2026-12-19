@@ -100,6 +100,11 @@ class Store:
         """Replace criteria without touching content_hash (hand corrections, conflict flags)."""
         raise NotImplementedError
 
+    def set_derived(self, slug: str, key: str, value: Any) -> bool:
+        """Merge one derived key (``_documents``, ``_conflicts``) into criteria. Unlike set_criteria it leaves
+        updated_at alone: a bulk offline pass is not a scheme change and must not trigger "updated" alerts."""
+        raise NotImplementedError
+
     def set_benefit_amount(self, slug: str, amount: Optional[int]) -> bool:
         raise NotImplementedError
 
@@ -276,6 +281,13 @@ class MemoryStore(Store):
         if not sid:
             return False
         self.schemes[sid]["criteria"] = dict(criteria)
+        return True
+
+    def set_derived(self, slug, key, value):
+        sid = self.by_slug.get(slug)
+        if not sid or not key.startswith("_"):
+            return False
+        self.schemes[sid]["criteria"] = {**(self.schemes[sid].get("criteria") or {}), key: value}
         return True
 
     def set_benefit_amount(self, slug, amount):
@@ -604,6 +616,16 @@ class PgStore(Store):
         with self.pool.connection() as conn:
             cur = conn.execute("UPDATE schemes SET criteria = %s, updated_at = now() WHERE slug = %s",
                                (Jsonb(criteria), slug))
+            return cur.rowcount > 0
+
+    def set_derived(self, slug, key, value):
+        if not key.startswith("_"):
+            return False
+        self.__dict__.pop("_list_cache", None)
+        from psycopg.types.json import Jsonb
+        with self.pool.connection() as conn:
+            cur = conn.execute("UPDATE schemes SET criteria = criteria || %s WHERE slug = %s",
+                               (Jsonb({key: value}), slug))
             return cur.rowcount > 0
 
     def update_meta(self, slug, fields):
