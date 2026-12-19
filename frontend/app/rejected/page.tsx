@@ -32,8 +32,9 @@ const L = {
 function Rejected() {
   const { lang } = usePrefs();
   const l = lang === "hi" ? L.hi : L.en;
-  const slug = useSearchParams().get("slug");
-  const [text, setText] = useState("");
+  const search = useSearchParams();
+  const slug = search.get("slug");
+  const [text, setText] = useState(search.get("text")?.slice(0, 2000) ?? "");
   const [res, setRes] = useState<Decoded | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

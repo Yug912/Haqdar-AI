@@ -4,6 +4,7 @@ import { AnswerText, SchemeCard, Sources } from "@/components/SchemeCard";
 import { usePrefs } from "@/components/Prefs";
 import { NewForYou } from "@/components/NewForYou";
 import { PortalStrip } from "@/components/PortalStrip";
+import { Landing } from "@/components/Landing";
 import { UpdatesPanel } from "@/components/UpdatesPanel";
 import { ListenButton, VoiceInput } from "@/components/VoiceInput";
 import { ApiError, chat } from "@/lib/api";
@@ -111,13 +112,13 @@ export default function Home() {
     <div className="flex flex-col gap-4 pb-36">
       {msgs.length === 0 && (
         <section className="space-y-4">
-          <p className="text-lg text-stone-700">{t.subtitle}</p>
           {sahayak && (
             <a href="/sahayak" className="card flex items-center gap-4 border-2 border-emerald-500 bg-emerald-50 text-xl font-bold text-emerald-900">
               <span className="text-5xl" aria-hidden>🙋</span>
               {lang === "hi" ? "बोलकर पूछें: मुझे कौन सी योजनाएँ मिल सकती हैं?" : "Ask by voice: which schemes can I get?"}
             </a>
           )}
+          <Landing onAsk={send} />
           <PortalStrip />
           <NewForYou />
           {savedLink && <a href={savedLink} className="btn-primary">{t.useSaved} →</a>}

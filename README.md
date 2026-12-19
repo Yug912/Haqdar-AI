@@ -23,6 +23,32 @@ a benefit amount. Live counts per state:
 
 ---
 
+## After "you are eligible"
+
+Haqdar goes past discovery: it plans, finds the missing document, avoids clashes, looks ahead, and fights for the money.
+
+| Feature | What it does | Where |
+| --- | --- | --- |
+| **Haqdar Plan** (F15) | dated week-by-week to-do list: documents first (by ₹ unlocked), then applications by deadline, online before offline; PDF, one `.ics` with every deadline, WhatsApp share, read aloud | `/plan`, [backend/features/plan.py](backend/features/plan.py) |
+| **Document Unlock Map** (F16) | ~35 canonical documents with English / Hindi / Hinglish aliases; "income certificate → unlocks 6 schemes · ₹38,000/yr" + where to get it (official portals) | Documents tab, [backend/rules/documents.py](backend/rules/documents.py), `python -m ingest.documents` |
+| **Benefit Stacking Optimizer** (F17) | conflicts from exclusion text (regex, then batched LLM), exact branch-and-bound up to 25 schemes, greedy beyond; evidence sentence for every clash | [backend/rules/optimizer.py](backend/rules/optimizer.py), `python -m ingest.conflicts` |
+| **Future Forecast** (F18) | the profile (and each child) aged +1…+N years: schemes that open / close and when; life events (baby born, turning 60, …) | `/future`, [backend/features/forecast.py](backend/features/forecast.py) |
+| **Rejection Decoder** (F19) | SMS / portal status / photo of the letter → plain reason, fix steps, documents, re-apply rule; patterns first, LLM only as fallback | `/rejected`, [backend/features/rejection.py](backend/features/rejection.py) |
+| **Escalation ladder + RTI** (F20) | wait → follow-up → CPGRAMS → RTI → appeals with dates; RTI application under Section 6(1), legal facts with sources in [backend/data/rti_rules.json](backend/data/rti_rules.json) | scheme page "Application stuck?", [backend/features/rti.py](backend/features/rti.py) |
+| **Scam Shield v2** (F21) | link allowlist, look-alike domains, shorteners, OTP / UPI PIN / fee / Aadhaar-photo red flags (EN / HI), 🟢🟡🔴 verdict, "Warn your family" card, screenshots, WhatsApp auto-check of forwards | `/check`, [backend/features/scam.py](backend/features/scam.py) |
+| **Portal windows** (F22) | registration / correction / renewal / eKYC windows from official notices only, home strip, alerts, page-change check | `/windows`, [backend/features/portal_windows.py](backend/features/portal_windows.py), `python -m ingest.portal_windows check` |
+| **My Applications** (F23) | private tracker in the browser: status, applied date, money received, still on the table, export / import | `/applications` |
+| **Sahayak mode** (F24) | low-literacy, voice-first: one spoken question per screen, picture buttons, reads the top 3 schemes and the first plan step | 🙋 toggle, `/sahayak` |
+| **Offline eligibility** (F25) | criteria bundle + TypeScript port of the rule engine (100% parity on 7,020 checks), cached by the service worker | [frontend/lib/engine.ts](frontend/lib/engine.ts), `npm run test:engine` |
+| **Unclaimed benefits dashboard** (F26) | per village / SHG from saved batches: screened, eligible-not-applied, ₹ unclaimed, top schemes and documents; groups of 10+ only; PDF village report | `/helper/dashboard`, [backend/features/dashboard.py](backend/features/dashboard.py) |
+| **Demo stories** (F27) | five fictional personas walk result → plan → future → documents → scam → rejection | landing page "Try a story", [frontend/data/demo_personas.json](frontend/data/demo_personas.json) |
+
+Screenshots ([docs/screenshots/](docs/screenshots/), to be added): `landing.png`, `result-clash.png`,
+`documents.png`, `plan.png`, `future.png`, `scam-red.png`, `rejected-rti.png`, `sahayak.png`, `dashboard.png`,
+`offline.png`.
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -53,8 +79,18 @@ flowchart LR
         SC -- fail --> RET2[Re-retrieve once<br/>then drop unsupported claims]
         SC -- ok --> OUT[Streamed answer + citations<br/>+ scheme cards + documents]
     end
+    subgraph After["After 'you are eligible'"]
+        RULES --> STACK[[Stacking optimizer<br/>conflict graph, branch-and-bound]]
+        RULES --> UNLOCK[Document unlock map]
+        STACK --> PLAN[Haqdar Plan<br/>weeks, deadlines, offices]
+        UNLOCK --> PLAN
+        RULES --> FC[Forecast<br/>age +N years, life events]
+        REJ[Rejection decoder] --> ESC[Escalation ladder<br/>CPGRAMS, RTI, appeals]
+        WIN[Portal windows] --> ALERT[Alerts job]
+    end
     DB --> RULES
     DB --> RET
+    DB -. criteria bundle .-> OFF[Offline TS engine<br/>in the browser]
     REDIS[(Redis<br/>answer cache + rate limit)] -.-> GEN
 ```
 
@@ -91,7 +127,7 @@ docker compose exec api python -m scripts.load_hf_dataset --state "Uttar Pradesh
 # Option B: no Docker, in-memory store (dev only; data is lost on restart)
 uvicorn backend.api.main:app --reload
 
-pytest -q                                                            # 41 tests (+4 Postgres tests, see below)
+pytest -q                                                            # 424 tests (+ Postgres tests, see below)
 python -m eval.run_eval --corpus eval/corpus_sample.jsonl            # metrics table
 ```
 
@@ -166,7 +202,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | GET | `/coverage` | schemes per state: loaded, with checkable rules, verified, stale, with a benefit amount |
 | POST | `/household` | one family: `shared` facts (state, income, BPL, …) + `members[]` (age, gender, work, …) -> schemes per person + family total |
 | POST | `/eligibility/batch` | helper mode for CSC / NGO workers: up to 100 profiles (`ref` = row number, never a name) |
-| POST | `/batches` | saved helper batch: `{rows: [{ref, group?, profile}], label}` → `{id, totals}` (₹ and counts overall and per group; rows keep the worker's reference only, never a name; deleted after 30 days) |
+| POST | `/batches` | saved helper batch: `{rows: [{ref, group?, profile, applied?, documents?}], label}` → `{id, totals}` (₹ and counts overall and per group; rows keep the worker's reference only, never a name; deleted after 30 days) |
 | GET | `/batches/{id}` | results per beneficiary + totals |
 | GET | `/batches/{id}/pdf` | one A4 page per beneficiary: eligible schemes, amounts, documents, deadline, official link as a QR code (English: the PDF uses the built-in Helvetica, which has no Indian scripts) |
 | POST | `/grievance` | `{slug, issue: rejected / delayed / not_paid / other, details?, lang}` -> common reasons + a CPGRAMS-ready letter |
@@ -178,6 +214,18 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/feedback` | `{slug, verdict_shown, reason, profile}` → `{id}`: "this verdict was wrong". Profile = eligibility fields only; phone / Aadhaar-like numbers and e-mails are removed from `reason` |
 | GET | `/admin/review` | `X-Admin-Token`: hand-drafted criteria not yet verified, verified schemes changed since, and user feedback by scheme (most-reported first) |
 | POST | `/admin/review/{slug}` | `X-Admin-Token`, `{action: approve \| edit \| reject, criteria?}`: approve / save corrected criteria → `verified`; reject → back to myScheme's published tags only, `auto` |
+| GET | `/documents/types?lang=` | canonical documents for the "I have these" checklist (F16) |
+| POST | `/documents/unlock` | `{profile, have_documents, lang}` → missing documents ranked by ₹ and schemes unlocked, where to get each (official source) |
+| POST | `/stacking` | `{profile, lang}` → schemes that clash, the best non-clashing set, the evidence sentence for each clash (F17) |
+| POST | `/plan` | `{profile, have_documents, lang, district?, start?}` → weeks of dated steps, summary (₹/year, steps, office visits) (F15); `/plan/pdf`, `/plan/ics` for the PDF and one calendar file |
+| POST | `/forecast` | `{profile, members?, years, event?, lang}` → schemes that open / close per year and per member, life-event diff (F18) |
+| POST | `/rejection/decode` | `{text, slug?, lang}` → reason, fix steps, documents, `can_reapply` (only from the scheme text); `/rejection/decode/image` multipart photo, read in memory (F19) |
+| POST | `/rti` | `{slug, application_date?, lang}` → RTI application (Section 6(1)) with [bracketed] personal fields and fee note; `/rti/pdf` (F20) |
+| GET | `/escalation?slug=&applied_on=` | ladder steps with `available_from` dates and legal basis (F20) |
+| POST | `/check/image` | multipart screenshot (read in memory) → same as `/check`; `/check` now also returns `level` (green / yellow / red), `urls[]`, `flags[]`, `share_text` (F21) |
+| GET | `/portal-windows?state=&slugs=` | windows: open / opens_soon / upcoming / closed / not_announced, from official notices (F22) |
+| GET | `/criteria/export?state=` | gzip criteria bundle (central + that state) for the offline rule engine (F25) |
+| POST | `/batches/dashboard` | `{ids}` → per-group unclaimed benefits, groups of 10+ only; `/batches/dashboard/pdf` village report (F26) |
 | GET | `/health` | liveness + DB check, used by the keep-warm ping |
 | GET | `/metrics` | LLM / embedding usage counters and estimated cost per 1,000 queries |
 

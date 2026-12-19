@@ -3,7 +3,8 @@
 // 🟢 Official / 🟡 Similar scheme exists / 🔴 Likely scam, every link checked, red flags, and a "Warn your family"
 // card to forward back (text or image). The original message is never put in the share card.
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { usePrefs } from "@/components/Prefs";
 import { checkMessage, errorText, USE_MOCK } from "@/lib/api";
 import { checkScreenshot } from "@/lib/rights";
@@ -70,7 +71,12 @@ async function shareImage(text: string, level: "green" | "yellow" | "red") {
 }
 
 export default function CheckPage() {
+  return <Suspense><Check /></Suspense>;
+}
+
+function Check() {
   const { lang, t } = usePrefs();
+  const prefill = useSearchParams().get("text");
   const l = lang === "hi" ? L.hi : L.en;
   const [text, setText] = useState("");
   const [res, setRes] = useState<CheckResult | null>(null);
@@ -79,6 +85,7 @@ export default function CheckPage() {
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const apiLang = lang === "hi" ? "hi" : "en";
+  useEffect(() => { if (prefill) setText(prefill.slice(0, 4000)); }, [prefill]);
 
   async function run(file?: File) {
     if (busy || (!file && text.trim().length < 3)) return;

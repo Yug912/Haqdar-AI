@@ -22,7 +22,8 @@ function Result() {
   const { lang, setLang, t } = usePrefs();
   const [data, setData] = useState<EligibilityResponse | null>(null);
   const [error, setError] = useState(false);
-  const [tab, setTab] = useState<"schemes" | "documents">("schemes");
+  const [tab, setTab] = useState<"schemes" | "documents">(params.get("tab") === "documents" ? "documents" : "schemes");
+  useEffect(() => { if (params.get("tab") === "documents") setTab("documents"); }, [params]);
   const profile = decodeProfile(params.get("p"));
 
   useEffect(() => {

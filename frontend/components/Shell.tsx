@@ -1,6 +1,7 @@
 "use client";
 // Header (language + text-size toggles), offline banner, footer with disclaimer and data credit.
 import Link from "next/link";
+import { StoryBar } from "@/components/StoryBar";
 import { useEffect, useState, type ReactNode } from "react";
 import { USE_MOCK } from "@/lib/api";
 import { usePrefs } from "./Prefs";
@@ -82,11 +83,14 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link href="/helper" className="text-emerald-800 underline-offset-2 hover:underline">{t.navHelper}</Link>
       </nav>
 
+      <StoryBar />
       <main className="flex-1 px-4 py-4">{children}</main>
 
       <footer className="border-t border-stone-200 px-4 py-4 text-xs text-stone-500">
         <p>{t.disclaimer}</p>
         <p className="mt-1">{t.credit}</p>
+        <p className="mt-1">🔒 {lang === "hi" ? "हम आपका नाम, फ़ोन या आधार कभी नहीं रखते।" : "We never store your name, phone number or Aadhaar."}{" "}
+          <Link href="/impact" className="underline">{lang === "hi" ? "हम कैसे काम करते हैं" : "How we work"}</Link></p>
       </footer>
     </div>
   );

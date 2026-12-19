@@ -48,14 +48,23 @@ function FutureView() {
   const [evId, setEvId] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  function run(event: string | null = null) {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {        // family ages saved on this phone (demo stories set them too)
+    try { const m = JSON.parse(localStorage.getItem("haqdar.future.members") || "[]"); if (Array.isArray(m)) setMembers(m); } catch { /* none */ }
+    const e = params.get("event");
+    if (e) setEvId(e);
+    setLoaded(true);
+  }, [params]);
+  useEffect(() => { if (loaded) try { localStorage.setItem("haqdar.future.members", JSON.stringify(members)); } catch { /* blocked */ } }, [members, loaded]);
+
+  function run(event: string | null = null, list: Member[] = members) {
     if (!profile) return;
     setErr(null);
-    const clean = members.filter((m) => m.age !== undefined && !Number.isNaN(m.age));
+    const clean = list.filter((m) => m.age !== undefined && !Number.isNaN(m.age));
     forecast(profile, clean, years, event, lang).then((r) => { setData(r); setEv(r.event); }).catch((e) => setErr(errorText(e, lang)));
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { run(evId); }, [params.get("p"), lang]);
+  useEffect(() => { if (loaded) run(evId); }, [params.get("p"), lang, loaded]);
 
   if (!profile) return <p className="card">{t.notFound}</p>;
 
