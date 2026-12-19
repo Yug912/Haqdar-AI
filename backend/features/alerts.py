@@ -119,6 +119,28 @@ def matches(profile: Dict[str, Any], changed: List[Dict[str, Any]], closing_soon
     return {"new": new[:MAX_ITEMS], "closing": soon[:MAX_ITEMS]}
 
 
+def _window_events(store: Store, today: date) -> List[Dict[str, Any]]:
+    """Portal windows opening today / closing in REMIND_DAYS, each with its linked scheme records attached."""
+    from backend.features.portal_windows import alert_events, load
+    try:
+        events = alert_events(load(store)[0], today, REMIND_DAYS)
+    except Exception:  # noqa: BLE001 - windows never block scheme alerts
+        log.exception("portal windows failed")
+        return []
+    for ev in events:
+        ev["_schemes"] = [s for s in (store.get_scheme(x) for x in ev.get("scheme_slugs") or []) if s]
+    return [ev for ev in events if ev["_schemes"]]
+
+
+def window_matches(profile: Dict[str, Any], events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Windows linked to a scheme this subscriber is eligible for (or may be)."""
+    out = []
+    for ev in events:
+        if any(v.verdict in ("eligible", "maybe") for v in evaluate(profile, ev["_schemes"], "en")):
+            out.append({k: v for k, v in ev.items() if k != "_schemes"})
+    return out[:MAX_ITEMS]
+
+
 def compose(found: Dict[str, List[Dict[str, Any]]], lang: str = "en") -> str:
     t = TEXT.get(lang, TEXT["en"])
     parts = []
@@ -127,6 +149,9 @@ def compose(found: Dict[str, List[Dict[str, Any]]], lang: str = "en") -> str:
     if found["closing"]:
         parts.append(t["closing"].format(n=REMIND_DAYS) + "\n" + "\n".join(
             f"• {s['name']} ({closing(s).get('closes_on')}): {s.get('source_url') or ''}" for s in found["closing"]))
+    if found.get("windows"):
+        from backend.features.portal_windows import alert_line
+        parts.append("\n".join(alert_line(w, "hi" if lang == "hi" else "en") for w in found["windows"]))
     return "\n\n".join(parts + [t["footer"]]) if parts else ""
 
 
@@ -165,6 +190,7 @@ def run_alerts(store: Optional[Store] = None, since: Optional[datetime] = None, 
     changed = [s for s in schemes if (_when(s.get("updated_at")) or now) >= since and not closing(s).get("closed")]
     remind_on = (today + timedelta(days=REMIND_DAYS)).isoformat()
     closing_soon = [s for s in schemes if closing(s).get("closes_on") == remind_on]
+    windows = _window_events(store, today)
     stats = {"subscribers": 0, "sent": 0, "queued": 0, "skipped_today": 0, "nothing_new": 0, "removed": 0,
              "failed": 0, "push_off": 0}
     for sub in store.find_records("alerts", limit=100_000):
@@ -174,6 +200,7 @@ def run_alerts(store: Optional[Store] = None, since: Optional[datetime] = None, 
             stats["skipped_today"] += 1
             continue
         found = matches(sub.get("profile") or {}, changed, closing_soon, sub.get("lang") or "en")
+        found["windows"] = window_matches(sub.get("profile") or {}, windows)
         text = compose(found, sub.get("lang") or "en")
         if not text:
             stats["nothing_new"] += 1

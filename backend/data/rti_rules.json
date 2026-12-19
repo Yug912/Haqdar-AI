@@ -1,0 +1,30 @@
+{
+  "_note": "Legal facts used by features/rti.py and the escalation ladder. Every fact has a source. 'checked' = the date the text was read on the official page; 'verify' = true means the exact figure was not found on an official web page during the sprint and must be confirmed by a human before the demo.",
+  "act": {
+    "name_en": "Right to Information Act, 2005",
+    "name_hi": "सूचना का अधिकार अधिनियम, 2005",
+    "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf",
+    "checked": "2026-12-19"
+  },
+  "facts": {
+    "request_section": {"value": "6(1)", "text": "A person who desires information shall make a request in writing or through electronic means in English or Hindi or the official language of the area, with the prescribed fee, to the Public Information Officer.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "no_reason_section": {"value": "6(2)", "text": "An applicant shall not be required to give any reason for requesting the information.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "reply_days": {"value": 30, "section": "7(1)", "text": "The PIO shall provide the information or reject the request within thirty days of receipt of the request.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "bpl_exempt": {"value": true, "section": "7(5)", "text": "No fee shall be charged from persons who are of below poverty line as may be determined by the appropriate Government.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "bpl_proof": {"value": "copy of the BPL certificate / card", "text": "No RTI fee is required to be paid by a citizen who is below poverty line, as per RTI Rules, 2012. However, the BPL applicant must attach a copy of the certificate issued by the appropriate government.", "source_url": "https://rtionline.gov.in/faq.php", "checked": "2026-12-19"},
+    "first_appeal_days": {"value": 30, "section": "19(1)", "text": "A person who does not receive a decision within the time specified, or is aggrieved by it, may within thirty days from the expiry of such period or receipt of the decision prefer an appeal to an officer senior in rank to the PIO.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "first_appeal_decision_days": {"value": 30, "max": 45, "section": "19(6)", "text": "The appeal shall be disposed of within thirty days of its receipt or within such extended period not exceeding a total of forty-five days.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "second_appeal_days": {"value": 90, "section": "19(3)", "text": "A second appeal lies within ninety days from the date on which the decision should have been made or was actually received, with the Central or State Information Commission.", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf", "checked": "2026-12-19"},
+    "central_fee_inr": {"value": 10, "rule": "Rule 3, Right to Information Rules, 2012 (central public authorities)", "text": "Application fee of ten rupees for central public authorities.", "source_url": "https://rtionline.gov.in/faq.php", "checked": "2026-12-19", "verify": true},
+    "state_fee_differs": {"value": true, "text": "Each State Government prescribes its own RTI fee rules for state public authorities; check the state's RTI rules or the department's notice board.", "source_url": "https://rti.gov.in/", "checked": "2026-12-19"},
+    "online_central": {"value": "https://rtionline.gov.in/", "text": "RTI Online (DoPT) accepts requests and first appeals for central ministries and departments.", "source_url": "https://rtionline.gov.in/", "checked": "2026-12-19"}
+  },
+  "ladder": [
+    {"id": "wait", "after_days": 0, "from": "applied", "basis": "suggested", "source_url": null},
+    {"id": "follow_up", "after_days": 30, "from": "applied", "basis": "suggested", "source_url": null},
+    {"id": "cpgrams", "after_days": 45, "from": "applied", "basis": "suggested", "source_url": "https://pgportal.gov.in/"},
+    {"id": "rti", "after_days": 60, "from": "applied", "basis": "suggested", "source_url": "https://rtionline.gov.in/"},
+    {"id": "first_appeal", "after_days": 30, "from": "rti", "basis": "law", "fact": "first_appeal_days", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf"},
+    {"id": "second_appeal", "after_days": 45, "from": "first_appeal", "basis": "law", "fact": "second_appeal_days", "source_url": "https://rti.gov.in/Writereaddata/RTI-Act.pdf"}
+  ]
+}

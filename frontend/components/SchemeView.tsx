@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { usePrefs } from "@/components/Prefs";
 import { CalendarButton, DocCheck, NearestOffice } from "@/components/SchemeActions";
 import { formatDate, VerificationBadge } from "@/components/SchemeCard";
+import { StuckFlow } from "@/components/StuckFlow";
+import { USE_MOCK } from "@/lib/api";
 import { scheme as fetchScheme } from "@/lib/api";
 import { FIELD_LABELS } from "@/lib/i18n";
 import type { SchemeDetail } from "@/lib/types";
@@ -120,11 +122,23 @@ export function SchemeView() {
 
       <NearestOffice defaultState={s.state} />
 
+      {!USE_MOCK && (
+        <details className="card" id="stuck">
+          <summary className="cursor-pointer font-semibold">
+            {lang === "hi" ? "⏳ आवेदन अटका है? आगे के कदम और RTI" : "⏳ Application stuck? Next steps and RTI"}
+          </summary>
+          <div className="mt-3"><StuckFlow slug={s.slug} /></div>
+        </details>
+      )}
+
       <div className="flex flex-col gap-2">
         {s.source_url && (
           <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{t.officialLink} ↗</a>
         )}
         <Link href={`/grievance?slug=${encodeURIComponent(s.slug)}`} className="btn-secondary">{t.grievanceLink}</Link>
+        <Link href={`/rejected?slug=${encodeURIComponent(s.slug)}`} className="btn-secondary">
+          {lang === "hi" ? "क्या आपका आवेदन अस्वीकार हुआ? कारण समझें →" : "Was your application rejected? Decode the reason →"}
+        </Link>
         {s.pdf_url && (
           <a href={s.pdf_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Guidelines (PDF) ↗</a>
         )}

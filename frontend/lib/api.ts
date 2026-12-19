@@ -210,7 +210,7 @@ export async function checkDocument(slug: string, docName: string, file: File, l
   return multipart("/documents/check", form);
 }
 
-async function multipart<T>(path: string, form: FormData): Promise<T> {
+export async function multipart<T>(path: string, form: FormData): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { method: "POST", body: form });

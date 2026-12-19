@@ -62,7 +62,12 @@ def messages(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         for change in entry.get("changes") or []:
             for m in (change.get("value") or {}).get("messages") or []:
                 kind = m.get("type")
-                item = {"id": m.get("id"), "from": m.get("from"), "type": kind}
+                ctx = m.get("context") or {}
+                item = {"id": m.get("id"), "from": m.get("from"), "type": kind,
+                        "forwarded": bool(ctx.get("forwarded") or ctx.get("frequently_forwarded"))}
+                if kind == "image":
+                    item["media_id"] = (m.get("image") or {}).get("id")
+                    item["text"] = (m.get("image") or {}).get("caption", "")
                 if kind == "text":
                     item["text"] = (m.get("text") or {}).get("body", "")
                 elif kind == "audio":
@@ -146,6 +151,36 @@ def _alerts(client: WhatsAppClient, wa_id: str, text: str) -> bool:
     return False
 
 
+SCAM_ASK = re.compile(r"^\s*(check|scam|fake|jaanch|jaanch karo|जाँच|जांच|असली\?|नकली\?)\b[:\s-]*", re.I)
+
+
+def _scam_check(client, wa_id: str, m: Dict[str, Any], text: str) -> bool:
+    """Forwarded message (or a screenshot, or "check: <text>") -> automatic Scam Shield reply. The image is read in
+    memory and dropped; the text is not stored. Returns False when there is nothing to check."""
+    from backend.agent.router import SchemeIndex
+    from backend.core.lang import detect_lang
+    from backend.features.ocr import ocr_text
+    from backend.features.scam import shield, whatsapp_reply
+    from backend.rag.store import get_store
+    if m["type"] == "image" and m.get("media_id"):
+        try:
+            data, mime = client.download_media(m["media_id"])
+            text = (text + "\n" + ocr_text(data, mime)).strip()
+            del data
+        except Exception:  # noqa: BLE001
+            log.exception("screenshot read failed")
+    text = SCAM_ASK.sub("", text, count=1).strip()
+    if len(text) < 3:
+        if m["type"] == "image":
+            client.send_text(wa_id, "I couldn't read text in that image. Please paste the message instead.")
+            return True
+        return False
+    lang = "hi" if detect_lang(text) == "hi" else "en"
+    store = get_store()
+    client.send_text(wa_id, whatsapp_reply(shield(text, store, SchemeIndex(store), lang))[:MAX_BODY])
+    return True
+
+
 def handle(payload: Dict[str, Any], client: Optional[WhatsAppClient] = None, agent_factory=None,
            seen: Optional[set] = None) -> int:
     """Answer every new message in the payload. Returns how many were answered."""
@@ -174,6 +209,10 @@ def handle(payload: Dict[str, Any], client: Optional[WhatsAppClient] = None, age
         except Exception:  # noqa: BLE001
             pass
         text = (m.get("text") or "").strip()
+        if m["type"] == "image" or m.get("forwarded") or SCAM_ASK.match(text):
+            if _scam_check(client, wa_id, m, text):
+                done += 1
+                continue
         if m["type"] == "audio" and m.get("media_id"):
             speech = get_speech()
             if speech is None:

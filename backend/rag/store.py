@@ -34,6 +34,9 @@ RECORD_TABLES: Dict[str, Dict[str, bool]] = {
                "pending": True},
     "batches": {"label": False, "rows": True, "results": True, "totals": True},
     "feedback": {"slug": False, "verdict_shown": False, "reason": False, "profile": True},
+    "portal_windows": {"key": False, "portal": False, "title": False, "state": False, "scheme_slugs": True,
+                       "kind": False, "opens": False, "closes": False, "source_url": False, "last_checked": False,
+                       "notes": False, "content_hash": False, "stale": False, "source": False},
     "offices": {"lgd_code": False, "name": False, "type": False, "address": False, "state": False,
                 "district": False, "lat": False, "lng": False, "source": False},
 }
@@ -837,7 +840,8 @@ class PgStore(Store):
                 conn.execute(f"DELETE FROM {table} WHERE source = %s", (source,))
                 with conn.cursor() as cur:
                     cur.executemany(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
-                                    [[{**r, "source": source}.get(c) for c in cols] for r in rows])
+                                    [self._record_args(table, {c: {**r, "source": source}.get(c) for c in cols})[1]
+                                     for r in rows])
         return len(rows)
 
 

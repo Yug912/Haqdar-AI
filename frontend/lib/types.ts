@@ -152,6 +152,15 @@ export interface CheckResult {
   matches: { slug: string; name: string; state: string | null; source_url: string | null; match: number }[];
   red_flags: string[];
   advice: string;
+  // Scam Shield v2 (F21); absent from older APIs and mock mode
+  level?: "green" | "yellow" | "red";
+  icon?: string;
+  label?: string;
+  urls?: { url: string; host: string; kind: "official" | "lookalike" | "shortener" | "risky" | "unknown"; nearest: string | null; message: string }[];
+  flags?: { code: string; severity: "hard" | "soft"; message: string }[];
+  reasons?: string[];
+  share_text?: string;
+  read_text?: string | null;
 }
 
 export interface CoverageRow {

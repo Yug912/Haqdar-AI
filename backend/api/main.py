@@ -44,7 +44,8 @@ from backend.agent.flow import Agent, AgentConfig
 from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, ChatRequest, DocCheckResponse,
                                  DocumentsUnlockRequest, EligibilityRequest, EligibilityResponse, FeedbackRequest,
                                  ForecastRequest, GrievanceRequest, HouseholdRequest, IngestRequest, PlanRequest,
-                                 ReviewDecision, SavedBatchRequest, SearchRequest)
+                                 RejectionRequest, ReviewDecision, RtiRequest, SavedBatchRequest, ScamCheckRequest,
+                                 SearchRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -110,12 +111,12 @@ def coverage_endpoint() -> Dict[str, Any]:
 @app.post("/check")
 def check(req: CheckRequest) -> Dict[str, Any]:
     from backend.agent.router import SchemeIndex
-    from backend.features.checker import check_message
     store = get_store()
     global _check_index
     if _check_index is None or _check_index.store is not store:
         _check_index = SchemeIndex(store)
-    return check_message(req.text, store, _check_index, req.lang)
+    from backend.features.scam import shield
+    return shield(req.text, store, _check_index, req.lang)
 
 
 _check_index = None
@@ -375,6 +376,123 @@ def forecast_endpoint(req: ForecastRequest) -> Dict[str, Any]:
     from backend.features.forecast import forecast
     members = [m.model_dump(exclude_none=True) for m in req.members]
     return forecast(get_store(), req.profile.model_dump(exclude_none=True), members, req.years, req.event, req.lang)
+
+
+# ---------------------------------------------------------------- fight for the money (F19-F22)
+async def _read_upload(request: Request) -> tuple:
+    """Read a multipart body in memory with a hard cap -> (fields, (bytes, mime) | None). Nothing touches disk."""
+    from backend.features.doccheck import MAX_BYTES, UploadError, parse_upload
+    cap = MAX_BYTES + 64 * 1024
+    if int(request.headers.get("content-length") or 0) > cap:
+        raise HTTPException(413, "File too large (max 5 MB).")
+    body = bytearray()
+    async for piece in request.stream():
+        body += piece
+        if len(body) > cap:
+            raise HTTPException(413, "File too large (max 5 MB).")
+    try:
+        fields, upload = parse_upload(bytes(body), request.headers.get("content-type", ""))
+    except UploadError as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+    return fields, (upload if upload and upload[0] else None)
+
+
+def _image_text(upload) -> str:
+    from backend.features.doccheck import sniff
+    from backend.features.ocr import ocr_text
+    if not upload:
+        return ""
+    mime = sniff(upload[0])
+    if not mime:
+        raise HTTPException(415, "Use a JPEG, PNG or PDF photo.")
+    return ocr_text(upload[0], mime)
+
+
+def _decode(text: str, slug: Optional[str], lang: str) -> Dict[str, Any]:
+    from backend.features.rejection import decode
+    s = get_store().get_scheme(slug) if slug else None
+    if slug and not s:
+        raise HTTPException(404, "Scheme not found")
+    if not (text or "").strip():
+        raise HTTPException(422, "Paste the rejection message, or attach a clear photo of the letter.")
+    return decode(text, s, lang)
+
+
+@app.post("/rejection/decode")
+def rejection_decode(req: RejectionRequest) -> Dict[str, Any]:
+    return _decode(req.text or "", req.slug, req.lang)
+
+
+@app.post("/rejection/decode/image")
+async def rejection_decode_image(request: Request) -> Dict[str, Any]:
+    """multipart: image (photo of the letter, read in memory, never stored), text?, slug?, lang."""
+    fields, upload = await _read_upload(request)
+    lang = fields.get("lang") if fields.get("lang") in ("en", "hi", "hinglish") else "en"
+    read = _image_text(upload)
+    text = "\n".join(t for t in (fields.get("text", "")[:2000], read) if t.strip())
+    out = _decode(text, fields.get("slug", "").strip() or None, lang)
+    return out | {"read_text": read[:1000] if read else None}
+
+
+def _scheme_or_404(slug: str) -> Dict[str, Any]:
+    s = get_store().get_scheme(slug)
+    if not s:
+        raise HTTPException(404, "Scheme not found")
+    return s
+
+
+@app.post("/rti")
+def rti_endpoint(req: RtiRequest) -> Dict[str, Any]:
+    """RTI application text (Section 6(1)); the citizen's name, address and application number stay [brackets]."""
+    from backend.features.rti import rti_letter
+    return rti_letter(_scheme_or_404(req.slug), req.application_date, req.application_ref_placeholder, req.lang)
+
+
+@app.post("/rti/pdf")
+def rti_pdf_endpoint(req: RtiRequest):
+    from backend.features.rti import rti_letter, rti_pdf
+    letter = rti_letter(_scheme_or_404(req.slug), req.application_date, req.application_ref_placeholder, "en")
+    return Response(rti_pdf(letter), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="rti-application.pdf"'})
+
+
+@app.get("/escalation")
+def escalation(slug: str, applied_on: Optional[str] = None, lang: str = "en") -> Dict[str, Any]:
+    from datetime import date
+    from backend.features.rti import ladder
+    try:
+        applied = date.fromisoformat(applied_on) if applied_on else None
+    except ValueError:
+        raise HTTPException(422, "applied_on must be YYYY-MM-DD") from None
+    if applied and applied > date.today():
+        raise HTTPException(422, "applied_on is in the future")
+    return ladder(_scheme_or_404(slug), applied, lang=lang)
+
+
+@app.post("/check/image")
+async def check_image(request: Request) -> Dict[str, Any]:
+    """multipart: image (screenshot of a forward, read in memory, never stored), text?, lang."""
+    from backend.agent.router import SchemeIndex
+    from backend.features.scam import shield
+    fields, upload = await _read_upload(request)
+    lang = "hi" if fields.get("lang") == "hi" else "en"
+    read = _image_text(upload)
+    text = "\n".join(t for t in (fields.get("text", "")[:4000], read) if t.strip())
+    if len(text.strip()) < 3:
+        raise HTTPException(422, "We couldn't read any text in the screenshot. Paste the message instead.")
+    store = get_store()
+    global _check_index
+    if _check_index is None or _check_index.store is not store:
+        _check_index = SchemeIndex(store)
+    return shield(text, store, _check_index, lang) | {"read_text": read[:1500] if read else None}
+
+
+@app.get("/portal-windows")
+def portal_windows(state: Optional[str] = None, lang: str = "en", slugs: Optional[str] = None) -> Dict[str, Any]:
+    """Registration / correction / renewal / eKYC windows: open now, opens within 14 days, closed, not announced."""
+    from backend.features.portal_windows import windows_for
+    return windows_for(get_store(), state, lang=lang,
+                       slugs=[x for x in (slugs or "").split(",") if x.strip()] or None)
 
 
 OFFICIAL_TOTAL = 5204   # myScheme search total, 28 Nov 2026 (ingest.scraper --list prints the current one)

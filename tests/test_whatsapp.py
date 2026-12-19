@@ -39,7 +39,8 @@ def test_handshake_and_signature(monkeypatch):
 def test_messages_and_session_hash(monkeypatch):
     monkeypatch.setenv("WHATSAPP_APP_SECRET", "s")
     m = whatsapp.messages(_payload())
-    assert m == [{"id": "wamid.1", "from": "919800000000", "type": "text", "text": "I am a farmer in Uttar Pradesh"}]
+    assert m == [{"id": "wamid.1", "from": "919800000000", "type": "text", "forwarded": False,
+                  "text": "I am a farmer in Uttar Pradesh"}]
     sid = whatsapp.session_for("919800000000")
     assert sid == whatsapp.session_for("919800000000") and "9198" not in sid
 

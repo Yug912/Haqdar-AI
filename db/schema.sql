@@ -141,3 +141,24 @@ CREATE INDEX IF NOT EXISTS schemes_criteria_gin  ON schemes USING gin (criteria)
 CREATE INDEX IF NOT EXISTS schemes_state_idx     ON schemes (state);
 CREATE INDEX IF NOT EXISTS schemes_status_idx    ON schemes (status);
 CREATE INDEX IF NOT EXISTS schemes_category_idx  ON schemes (category);
+
+-- F22 portal registration / correction windows (also in db/migrations/2026-12-19_portal_windows.sql)
+CREATE TABLE IF NOT EXISTS portal_windows (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    key          text NOT NULL UNIQUE,
+    portal       text NOT NULL,
+    title        text,
+    state        text NOT NULL DEFAULT 'ALL',
+    scheme_slugs jsonb NOT NULL DEFAULT '[]'::jsonb,
+    kind         text NOT NULL CHECK (kind IN ('registration', 'correction', 'renewal', 'ekyc')),
+    opens        date,
+    closes       date,
+    source_url   text NOT NULL,
+    last_checked date,
+    notes        text,
+    content_hash text,
+    stale        boolean NOT NULL DEFAULT false,
+    source       text NOT NULL DEFAULT 'seed',
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS portal_windows_state_idx ON portal_windows (state);
