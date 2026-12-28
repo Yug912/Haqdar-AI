@@ -12,12 +12,14 @@ written by a model ("no hallucination" made visible).
 """
 from __future__ import annotations
 
+from backend.core.text import AbbrevSplitter
+
 import re
 from typing import Any, Dict, List
 
 _MODE = re.compile(r"(?:^|(?<=[.:\s]))(Online\s*-\s*via\s*CSC|Online|Offline|Through\s+CSC|Via\s+CSC)\s*:\s*", re.I)
 _STEP = re.compile(r"\bStep\s*[-–]?\s*\d{1,2}\s*[:.)-]\s*", re.I)
-_SENT = re.compile(r"(?<=[.?!।])\s+")
+_SENT = AbbrevSplitter(re.compile(r"(?<=[.?!।])\s+"))
 MAX_STEPS = 15
 
 # Words that show a sentence states the rule for a criteria field.
@@ -81,3 +83,17 @@ def evidence(criteria: Dict[str, Any], eligibility_text: str) -> Dict[str, str]:
         if hit:
             out[field] = hit[:400]
     return out
+
+
+_MONTHLY = re.compile(r"(per|a|every|each)\s+month|monthly|/\s*month|p\.?m\.?\b|mahina|mahine|प्रति\s*माह|प्रतिमाह|मासिक|"
+                      r"हर\s*महीने", re.I)
+
+
+def monthly_amount(scheme) -> "int | None":
+    """₹ per month when the official benefit text states a monthly payment (benefit_amount is yearly = month x 12),
+    so a ₹600/month pension is shown as "₹600 a month (₹7,200 a year)", not as a bare ₹7,200."""
+    amt = scheme.get("benefit_amount")
+    text = scheme.get("benefits") or ""
+    if not amt or int(amt) % 12 or not _MONTHLY.search(text):
+        return None
+    return int(amt) // 12

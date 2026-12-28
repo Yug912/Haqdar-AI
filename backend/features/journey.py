@@ -86,8 +86,9 @@ def stated_amount(scheme: Dict[str, Any]) -> Optional[int]:
     """The yearly ₹ the benefit text states, when it is a plausible personal cash amount (for "up to ₹X" hints
     on schemes whose value isn't confident enough to add to a total)."""
     from backend.features.household import CASH_TYPES, MONEY_CAP
+    from backend.rules.special import is_grant
     amt = scheme.get("benefit_amount")
     kinds = set((scheme.get("tags") or {}).get("benefitTypes") or [])
-    if not amt or int(amt) > MONEY_CAP or (kinds and not kinds & CASH_TYPES):
+    if not amt or int(amt) > MONEY_CAP or (kinds and not kinds & CASH_TYPES) or not is_grant(scheme):
         return None
     return int(amt)

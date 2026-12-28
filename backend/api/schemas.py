@@ -30,6 +30,9 @@ class Profile(BaseModel):
     girl_children: Optional[int] = Field(None, ge=0, le=20)
     ration_card: Optional[Literal["AAY", "PHH", "NPHH", "none"]] = None
     ex_serviceman: Optional[bool] = None
+    labour_card: Optional[bool] = None           # registered with the labour / construction workers' board
+    family_death: Optional[bool] = None          # an earning member of the family died (recently)
+    marriage_planned: Optional[bool] = None      # a marriage (usually a daughter's) is coming up
 
     model_config = {"extra": "ignore"}
 
@@ -130,6 +133,12 @@ class ReviewDecision(BaseModel):
     criteria: Optional[Dict[str, Any]] = None        # required for "edit": the corrected criteria
 
 
+class WhyRequest(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=200)
+    profile: Profile = Profile()
+    lang: Literal["en", "hi", "hinglish"] = "en"
+
+
 class GrievanceRequest(BaseModel):
     slug: str = Field(..., min_length=1, max_length=200)
     issue: Literal["rejected", "delayed", "not_paid", "other"] = "rejected"
@@ -182,6 +191,9 @@ class EligibilityItem(BaseModel):
     nearest: Optional[Dict[str, Any]] = None
     closes_on: Optional[str] = None
     closed: Optional[bool] = None
+    benefit_monthly: Optional[int] = None          # set when the official text states a monthly amount
+    documents_canonical: List[Dict[str, str]] = [] # [{id, label}]: standard document ids (rules/documents.py)
+    checks: List[Dict[str, str]] = []              # "why this result": {field, status: ok|fail|unknown, text}
 
 
 class EligibilityResponse(BaseModel):
@@ -190,6 +202,7 @@ class EligibilityResponse(BaseModel):
     schemes: List[EligibilityItem]
     follow_up: Optional[Dict[str, Any]] = None
     money: Optional[Dict[str, Any]] = None
+    top: List[Dict[str, Any]] = []                 # "Top 3 to apply for now" (features.ranking)
 
 
 class IngestRequest(BaseModel):

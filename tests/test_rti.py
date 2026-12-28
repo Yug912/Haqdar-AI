@@ -61,11 +61,22 @@ def test_ladder_dates():
     assert by["follow_up"]["available_from"] == "2026-10-01"
     assert by["cpgrams"]["available_from"] == "2026-10-16"
     assert by["rti"]["available_from"] == "2026-10-31"
-    assert by["first_appeal"]["available_from"] == "2026-11-30"      # 30 days after the RTI (Section 7(1) / 19(1))
-    assert by["second_appeal"]["available_from"] == "2027-01-14"
-    assert by["rti"]["status"] == "now" and by["first_appeal"]["status"] == "later"
+    # the appeals count from the day the RTI is filed (Section 19(1)), not from the application: not filed yet,
+    # so no made-up date, just "30 days after you file your RTI"
+    assert by["first_appeal"]["available_from"] is None and by["first_appeal"]["counts_from"] == "rti_filed"
+    assert by["first_appeal"]["when_text"] == "30 days after you file your RTI"
+    assert by["rti"]["status"] == "now" and by["first_appeal"]["status"] is None
     assert lad["current_step"] == "rti"
     assert by["first_appeal"]["basis"] == "law" and by["follow_up"]["basis"] == "suggested"
+
+
+def test_appeals_count_from_the_rti_filing_date():
+    lad = ladder(CENTRAL, applied_on=date(2026, 9, 1), rti_filed_on=date(2026, 11, 20), today=date(2026, 12, 28))
+    by = {s["id"]: s for s in lad["steps"]}
+    assert by["rti"]["available_from"] == "2026-11-20"
+    assert by["first_appeal"]["available_from"] == "2026-12-20"      # filed 20 Nov + 30 days, not application + 90
+    assert by["second_appeal"]["available_from"] == "2027-02-03"
+    assert by["first_appeal"]["status"] == "now" and lad["current_step"] == "first_appeal"
 
 
 def test_ladder_without_date():

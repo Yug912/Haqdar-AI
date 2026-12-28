@@ -177,14 +177,17 @@ def test_plan_orders_documents_first_then_deadlines(jstore):
     first_apply = kinds.index("apply")
     assert all(k == "get_document" for k in kinds[:first_apply])
     assert p["steps"][0]["week"] == 1
-    # documents ranked by ₹ unlocked
+    # documents in the order of the best scheme they unlock (applications follow the plan's ranking)
     docs = [s for s in p["steps"] if s["kind"] == "get_document"]
-    assert [d["rupees"] for d in docs] == sorted((d["rupees"] for d in docs), reverse=True)
-    # applications in the same week: earlier deadline first
+    apps = [s for s in p["steps"] if s["kind"] == "apply"]
+    rank_of = {s["slug"]: i for i, s in enumerate(sorted(apps, key=lambda a: (a["week"], p["steps"].index(a))))}
+    firsts = [min((rank_of.get(x, 99) for x in d["schemes"]), default=99) for d in docs]
+    assert firsts == sorted(firsts)
+    # a deadline within 45 days goes first in its week
     for wk in p["weeks"]:
-        apps = [s for s in wk["steps"] if s["kind"] == "apply"]
-        dl = [s["deadline"] or "9999" for s in apps]
-        assert dl == sorted(dl)
+        wapps = [s for s in wk["steps"] if s["kind"] == "apply"]
+        soon = [bool(s["deadline"]) and (date.fromisoformat(s["deadline"]) - START).days <= 45 for s in wapps]
+        assert soon == sorted(soon, reverse=True)
     # an application never comes before the documents it needs
     week_of = {s["doc_id"]: s["week"] for s in docs}
     for s in p["steps"]:

@@ -63,19 +63,33 @@ def _fmt_vars() -> Dict[str, Any]:
 
 
 def ladder(scheme: Optional[Dict[str, Any]], applied_on: Optional[date] = None, today: Optional[date] = None,
-           lang: str = "en") -> Dict[str, Any]:
+           lang: str = "en", rti_filed_on: Optional[date] = None) -> Dict[str, Any]:
+    """Steps with dates. The appeals count from the day the RTI was actually filed (Section 19(1)), not from the
+    scheme application: with `rti_filed_on` they get real dates, without it they read "30 days after you file"."""
     t = STEP_TEXT["hi" if lang == "hi" else "en"]
+    rel = RELATIVE["hi" if lang == "hi" else "en"]
     today = today or date.today()
     v = _fmt_vars()
-    offsets: Dict[str, int] = {"applied": 0}
+    offsets: Dict[str, int] = {"applied": 0}        # suggested day counted from the application
+    after_rti: Dict[str, int] = {"rti": 0}           # days counted from the RTI filing (the law's clock)
     steps: List[Dict[str, Any]] = []
     for row in rules()["ladder"]:
         day = offsets[row["from"]] + row["after_days"]
         offsets[row["id"]] = day
-        when = applied_on + timedelta(days=day) if applied_on else None
+        chained = row["from"] in after_rti and row["id"] != "rti"
+        if row["id"] == "rti":
+            when = rti_filed_on or (applied_on + timedelta(days=day) if applied_on else None)
+        elif chained:
+            rel_days = after_rti[row["from"]] + row["after_days"]
+            after_rti[row["id"]] = rel_days
+            when = rti_filed_on + timedelta(days=rel_days) if rti_filed_on else None
+        else:
+            when = applied_on + timedelta(days=day) if applied_on else None
         title, detail = t[row["id"]]
         steps.append({
             "id": row["id"], "title": title, "detail": detail.format(**v), "day": day,
+            "counts_from": "rti_filed" if chained else "applied",
+            "when_text": rel.format(n=after_rti[row["id"]]) if chained and not when else None,
             "available_from": when.isoformat() if when else None,
             "status": None if not when else ("now" if when <= today else "later"),
             "basis": row["basis"], "basis_note": t[row["basis"]], "source_url": row.get("source_url"),
@@ -83,9 +97,13 @@ def ladder(scheme: Optional[Dict[str, Any]], applied_on: Optional[date] = None, 
         })
     current = next((s["id"] for s in reversed(steps) if s["status"] == "now"), None)
     return {"slug": (scheme or {}).get("slug"), "scheme": (scheme or {}).get("name"),
-            "applied_on": applied_on.isoformat() if applied_on else None, "today": today.isoformat(),
+            "applied_on": applied_on.isoformat() if applied_on else None,
+            "rti_filed_on": rti_filed_on.isoformat() if rti_filed_on else None, "today": today.isoformat(),
             "current_step": current, "steps": steps, "cpgrams_url": "https://pgportal.gov.in/",
             "rti_online_url": rules()["facts"]["online_central"]["value"]}
+
+
+RELATIVE = {"en": "{n} days after you file your RTI", "hi": "RTI दाख़िल करने के {n} दिन बाद"}
 
 
 def _department(scheme: Dict[str, Any], lang: str) -> str:

@@ -42,7 +42,7 @@ def test_chat_rejects_bad_session_and_pii_fields(client):
 
 def test_eligibility(client):
     r = client.post("/eligibility", json={"profile": {"state": "Uttar Pradesh", "gender": "female", "age": 45,
-                                                      "bpl": True, "annual_income": 100000}})
+                                                      "bpl": True, "annual_income": 100000, "girl_children": 1}})
     body = r.json()
     verdicts = {s["slug"]: s["verdict"] for s in body["schemes"]}
     assert verdicts["ignwps"] == "eligible" and verdicts["ksy"] == "eligible"

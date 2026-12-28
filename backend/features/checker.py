@@ -82,17 +82,21 @@ def check_message(text: str, store: Store, index: Optional[SchemeIndex] = None, 
     lang = lang if lang in ADVICE else "en"
     named = named_phrase(text)
     probe = named or text[:200]
-    wanted = set(tokenize(probe)) - NAME_GENERIC
+    resolved = index.resolve(text)       # short names and aliases: "PM Kisan", "Ujjwala", "विधवा पेंशन"
+    # Without a "... Yojana" phrase the message itself isn't a scheme name: judge it by the alias match only, so a
+    # genuine "PM Kisan instalment released, see pmkisan.gov.in" isn't marked "can't verify".
+    wanted = set(tokenize(named)) - NAME_GENERIC if named else set()
 
     candidates: Dict[int, float] = {}
-    for sid in index.resolve(text):
+    for sid in resolved:
         candidates[sid] = max(candidates.get(sid, 0.0), _share(wanted, " ".join(index.name_tokens(sid))) if wanted else 1.0)
     for h in store.keyword_search(probe, 20, Filters()):
         candidates.setdefault(h.scheme_id, _share(wanted, h.name))
 
     schemes = {s["id"]: s for s in store.get_schemes(list(candidates))}
     ranked = sorted((sid for sid in candidates if sid in schemes),
-                    key=lambda sid: (-_share(wanted, schemes[sid]["name"]) if wanted else 0, -candidates[sid]))
+                    key=lambda sid: (sid not in resolved, -_share(wanted, schemes[sid]["name"]) if wanted else 0,
+                                     -candidates[sid]))
     seen, matches = set(), []
     for sid in ranked:
         s = schemes[sid]
@@ -100,13 +104,14 @@ def check_message(text: str, store: Store, index: Optional[SchemeIndex] = None, 
         if key in seen:
             continue
         seen.add(key)
+        share = _share(wanted, s["name"]) if wanted else (1.0 if sid in resolved else 0.0)
         matches.append({"slug": s["slug"], "name": s["name"], "state": s.get("state"),
-                        "source_url": s.get("source_url"), "match": round(_share(wanted, s["name"]), 2)})
+                        "source_url": s.get("source_url"), "match": round(share, 2)})
         if len(matches) >= 3:
             break
 
     best = matches[0]["match"] if matches else 0.0
-    if matches and (best >= MATCH_SHARE or (not wanted and index.resolve(text))):
+    if matches and (best >= MATCH_SHARE or (not wanted and resolved)):
         verdict = "official"
     elif matches:
         verdict = "similar"

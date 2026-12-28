@@ -24,6 +24,8 @@ from typing import Any, Dict, Iterable, List, Optional
 from backend.features.doc_unlock import clean_have, unlock_map, where_to_get
 from backend.features.household import closing
 from backend.features.journey import Candidate, candidates, stated_amount
+from backend.features.ranking import SERVICE, rank
+from backend.rules.special import is_grant
 from backend.features.stacking import stack
 from backend.rag.store import Store
 from backend.rules.documents import DOCS, label, needed
@@ -78,6 +80,13 @@ def _online(c: Candidate) -> bool:
     return any(str(m).lower().startswith("online") for m in modes)
 
 
+class _V:
+    """A candidate's verdict in the shape features.ranking reads."""
+
+    def __init__(self, c: Candidate) -> None:
+        self.verdict, self.reasons, self.checks = c.verdict, c.reasons, []
+
+
 def make_plan(store: Store, profile: Dict[str, Any], have: Iterable[str] = (), lang: str = "en",
               district: Optional[str] = None, start: Optional[date] = None,
               cands: Optional[List[Candidate]] = None) -> Dict[str, Any]:
@@ -92,11 +101,29 @@ def make_plan(store: Store, profile: Dict[str, Any], have: Iterable[str] = (), l
     chosen = [c for c in chosen if c.scheme.get("source_url")]
     # confirmed schemes; a "maybe" only when it carries money (an uncertain scheme worth nothing isn't a to-do)
     chosen = [c for c in chosen if c.verdict == "eligible" or c.value or stated_amount(c.scheme)]
-    chosen.sort(key=lambda c: (c.verdict != "eligible", -c.value, -(stated_amount(c.scheme) or 0), -len(c.reasons), c.name))
+    # best first (features.ranking: money you get, confirmed, deadline, effort); a second pension for the same
+    # group is the same payment (UP's widow pension includes the central share) and is left out
+    by_slug = {c.slug: c for c in chosen}
+    ranked = rank([(c.scheme, _V(c)) for c in chosen], start, docs_of=lambda s: by_slug[s["slug"]].docs)
+    same = {r.slug: r.same_payment for r in ranked if r.same_payment}
+    skipped += [{"slug": k, "name": by_slug[k].name, "reason": "same_payment", "with": v} for k, v in same.items()]
+    order = {r.slug: i for i, r in enumerate(ranked)}
+    values = {r.slug: r.value for r in ranked}
+    # services (helplines, forums), loans and savings aren't a to-do for "money you get"
+    keep_ok = {r.slug for r in ranked if r.score > 0 and is_grant(r.scheme)
+               and not SERVICE.search(r.scheme.get("name") or "")}
+    chosen = [c for c in chosen if c.slug in order and c.slug not in same and c.slug in keep_ok]
+    for c in chosen:
+        c.value = values[c.slug]
+    chosen.sort(key=lambda c: order[c.slug])
     chosen = chosen[:MAX_APPLY]
 
     # 1. documents, most ₹ unlocked first
     umap = unlock_map(chosen, have, lang)
+    # documents in the order of the best scheme they unlock (the plan's ranking), then by ₹ unlocked
+    pos = {c.slug: i for i, c in enumerate(chosen)}
+    umap["missing"].sort(key=lambda row: (min((pos.get(x["slug"], 99) for x in row["schemes"]), default=99),
+                                          -row["rupees_unlocked"]))
     steps: List[Dict[str, Any]] = []
     doc_week: Dict[str, int] = {}
     for i, row in enumerate(umap["missing"]):
@@ -119,9 +146,13 @@ def make_plan(store: Store, profile: Dict[str, Any], have: Iterable[str] = (), l
         })
 
     # 2. applications: deadline, then ₹, then online first; each after the documents it needs
+    rank_of = {c.slug: i for i, c in enumerate(chosen)}
+
     def app_key(c: Candidate):
+        # a deadline within 45 days jumps the queue; otherwise the ranking's order (best value first)
         d = closing(c.scheme).get("closes_on")
-        return (d or "9999-12-31", -c.value, not _online(c), c.name)
+        soon = bool(d) and (date.fromisoformat(d) - start).days <= 45
+        return (not soon, d or "9999-12-31" if soon else "", rank_of[c.slug])
 
     load: Dict[int, int] = {}
     for c in sorted(chosen, key=app_key):
@@ -162,7 +193,9 @@ def make_plan(store: Store, profile: Dict[str, Any], have: Iterable[str] = (), l
     visits = sum(1 for s in steps if s["where"]["mode"] == "office")
     return {
         "start": start.isoformat(), "profile": profile, "have": have, "weeks": weeks, "steps": steps,
-        "summary": {"total_per_year": sum(s["rupees"] for s in steps if s["kind"] == "apply"),
+        # confirmed schemes only: a "maybe" isn't money you get until the missing answers are in
+        "summary": {"total_per_year": sum(s["rupees"] for s in steps if s["kind"] == "apply" and s["verdict"] == "eligible"),
+                    "maybe_per_year": sum(s["rupees"] for s in steps if s["kind"] == "apply" and s["verdict"] != "eligible"),
                     "steps": len(steps), "documents": sum(s["kind"] == "get_document" for s in steps),
                     "applications": sum(s["kind"] == "apply" for s in steps), "office_visits": visits,
                     "weeks": len(weeks)},

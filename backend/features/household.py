@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from backend.rag.store import Store
 from backend.rules import evaluate
+from backend.rules.special import is_grant, requirements
 
 MONEY_CAP = 200_000   # ₹/year; bigger stated amounts are loans, project costs or prizes, not a personal benefit
 MIN_MATCHED = 2       # only schemes confirmed on at least this many checked conditions count toward a total
@@ -36,8 +37,12 @@ def countable_amount(scheme: Dict[str, Any], verdict: Any) -> int:
         return 0
     if int(amt) > MONEY_CAP or closing(scheme).get("closed"):
         return 0
-    if (scheme.get("criteria") or {}).get("_not_expressible") and not getattr(verdict, "trusted", False):
-        return 0   # conditions we can't check (e.g. "from a North-Eastern state"): not a confident rupee
+    crit = scheme.get("criteria") or {}
+    if not is_grant(scheme) or crit.get("_no_money"):
+        return 0   # a loan, savings limit, insurance cover or contributory pension is not money you get
+    human = crit.get("_extracted_by") == "manual-draft" or scheme.get("verification") == "verified"
+    if requirements(scheme)["open"] and not human and not getattr(verdict, "trusted", False):
+        return 0   # conditions still unchecked (e.g. "10 years of service"): not a confident rupee
     return int(amt)
 
 

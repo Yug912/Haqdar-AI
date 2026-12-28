@@ -45,7 +45,7 @@ from backend.api.schemas import (AlertSubscribe, BatchRequest, CheckRequest, Cha
                                  DocumentsUnlockRequest, EligibilityRequest, EligibilityResponse, FeedbackRequest,
                                  DashboardRequest, ForecastRequest, GrievanceRequest, HouseholdRequest, IngestRequest, PlanRequest,
                                  RejectionRequest, ReviewDecision, RtiRequest, SavedBatchRequest, ScamCheckRequest,
-                                 SearchRequest)
+                                 SearchRequest, WhyRequest)
 from backend.features.household import closing
 from backend.core import usage
 from backend.core.config import get_settings
@@ -472,7 +472,8 @@ def rti_pdf_endpoint(req: RtiRequest):
 
 
 @app.get("/escalation")
-def escalation(slug: str, applied_on: Optional[str] = None, lang: str = "en") -> Dict[str, Any]:
+def escalation(slug: str, applied_on: Optional[str] = None, lang: str = "en",
+               rti_filed_on: Optional[str] = None) -> Dict[str, Any]:
     from datetime import date
     from backend.features.rti import ladder
     try:
@@ -481,7 +482,11 @@ def escalation(slug: str, applied_on: Optional[str] = None, lang: str = "en") ->
         raise HTTPException(422, "applied_on must be YYYY-MM-DD") from None
     if applied and applied > date.today():
         raise HTTPException(422, "applied_on is in the future")
-    return ladder(_scheme_or_404(slug), applied, lang=lang)
+    try:
+        rti_on = date.fromisoformat(rti_filed_on) if rti_filed_on else None
+    except ValueError:
+        raise HTTPException(422, "rti_filed_on must be YYYY-MM-DD") from None
+    return ladder(_scheme_or_404(slug), applied, lang=lang, rti_filed_on=rti_on)
 
 
 @app.post("/check/image")
@@ -597,6 +602,16 @@ async def voice(audio: UploadFile = File(...), session_id: Optional[str] = Form(
     return {"transcript": text, "detected_language": detected, **final, "audio_url": audio_url}
 
 
+@app.post("/why")
+def why(req: WhyRequest) -> Dict[str, Any]:
+    """"Why this result" for one scheme: each rule as ok / fail / unknown with the official sentence behind it."""
+    from backend.features.why import explain
+    s = get_store().get_scheme(req.slug)
+    if not s:
+        raise HTTPException(404, "Scheme not found")
+    return explain(s, req.profile.model_dump(exclude_none=True), req.lang)
+
+
 @app.post("/eligibility", response_model=EligibilityResponse)
 def eligibility(req: EligibilityRequest):
     store = get_store()
@@ -606,17 +621,28 @@ def eligibility(req: EligibilityRequest):
     by_id = {s["id"]: s for s in schemes}
     counts = {k: sum(v.verdict == k for v in verdicts) for k in ("eligible", "maybe", "no")}
     items = []
+    from backend.features.ranking import followup_weights, rank, top3
+    from backend.features.scheme_extras import monthly_amount
+    from backend.rules.documents import label as doc_label, scheme_documents
+    # eligible + maybe in "apply for this first" order (features.ranking); ruled-out schemes after them
+    order = {r.slug: i for i, r in enumerate(rank([(by_id[v.scheme_id], v) for v in verdicts if v.verdict != "no"]))}
+    verdicts.sort(key=lambda v: ({"eligible": 0, "maybe": 1, "no": 2}[v.verdict], order.get(v.slug, 10**6)))
     for v in verdicts[:req.limit]:
         s = by_id[v.scheme_id]
         tags = s.get("tags") or {}
         items.append({**v.to_dict(), "source_url": s.get("source_url"), "last_checked": s.get("last_checked"),
                       "verification": s.get("verification"), "benefit_amount": s.get("benefit_amount"),
+                      "benefit_monthly": monthly_amount(s),
+                      # standard document ids + labels: the one "documents I have" list (Schemes tab, Documents
+                      # tab and the plan all tick the same ids)
+                      "documents_canonical": [{"id": d, "label": doc_label(d, req.lang)} for d in scheme_documents(s)],
                       "documents_required": s.get("documents_required") or [],
                       "apply_mode": tags.get("applicationMode") or [], "state": s.get("state"),
                       "category": s.get("category"), **closing(s)})
     nearest_matches(items, verdicts, by_id)
-    return {"profile": profile, "counts": counts, "schemes": items,
-            "follow_up": pick_followup(verdicts, req.lang), "money": money_total(verdicts, by_id)}
+    return {"profile": profile, "counts": counts, "schemes": items, "top": top3(schemes, verdicts, 3),
+            "follow_up": pick_followup(verdicts, req.lang, None, followup_weights(verdicts, schemes)),
+            "money": money_total(verdicts, by_id)}
 
 
 def nearest_matches(items, verdicts, by_id) -> None:
@@ -640,9 +666,11 @@ def money_total(verdicts, by_id) -> Dict[str, Any]:
     One scheme per name. "maybe" adds what the same rule would count once the missing answers are given.
     """
     from backend.features.household import MONEY_CAP, countable_amount
+    from backend.features.ranking import pension_group
 
     def total(kind):
         seen, amt, n = set(), 0, 0
+        pensions: Dict[str, int] = {}      # one pension per group: a state widow pension includes IGNWPS
         for v in verdicts:
             if v.verdict != kind:
                 continue
@@ -650,11 +678,16 @@ def money_total(verdicts, by_id) -> Dict[str, Any]:
             key = s["name"].lower()
             probe = v if kind == "eligible" else type("V", (), {"verdict": "eligible", "reasons": [1, 2]})()
             add = countable_amount(s, probe)
-            if add and key not in seen:
-                seen.add(key)
-                amt += add
-                n += 1
-        return amt, n
+            if not add or key in seen:
+                continue
+            seen.add(key)
+            group = pension_group(s)
+            if group:
+                pensions[group] = max(pensions.get(group, 0), add)
+                continue
+            amt += add
+            n += 1
+        return amt + sum(pensions.values()), n + len(pensions)
     eligible, n_e = total("eligible")
     maybe, n_m = total("maybe")
     return {"eligible_total": eligible, "eligible_schemes": n_e, "maybe_total": maybe, "maybe_schemes": n_m,
@@ -714,7 +747,20 @@ def scheme_reminder(slug: str, days_before: int = 3, lang: str = "en"):
 
 @app.get("/updates")
 def updates(limit: int = 20):
-    return {"updates": get_store().recent_updates(min(max(limit, 1), 100))}
+    """The change log, with each listed slug's name (the log stores codes like "faewbcilw-ppm")."""
+    store = get_store()
+    rows = store.recent_updates(min(max(limit, 1), 100))
+    for r in rows:
+        d = r.get("details") or {}
+        slugs = [x for k in ("updated", "new") for x in (d.get(k) or [])][:8]
+        names = {}
+        for slug in slugs:
+            sc = store.get_scheme(slug)
+            if sc:
+                names[slug] = sc["name"]
+        d["names"] = names
+        r["details"] = d
+    return {"updates": rows}
 
 
 def _run_ingest(req: IngestRequest) -> None:

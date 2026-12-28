@@ -101,7 +101,7 @@ def test_api_check_coverage_and_money(store):
     cov = c.get("/coverage").json()
     assert cov["total"]["schemes"] == 5 and cov["states"][0]["state"] == "Central"
     body = c.post("/eligibility", json={"profile": {"state": "Uttar Pradesh", "gender": "female", "age": 30,
-                                                    "annual_income": 100000}}).json()
+                                                    "annual_income": 100000, "girl_children": 1}}).json()
     assert body["money"]["eligible_total"] >= 25000
     ksy = next(s for s in body["schemes"] if s["slug"] == "ksy")
     assert ksy["benefit_amount"] == 25000

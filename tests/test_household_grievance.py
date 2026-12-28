@@ -31,7 +31,7 @@ def test_household_rejects_pii_fields(store):
 
 def test_batch_helper_mode(store):
     r = TestClient(app).post("/eligibility/batch", json={"profiles": [
-        {"ref": "1", "state": "Uttar Pradesh", "gender": "female", "age": 30, "annual_income": 100000},
+        {"ref": "1", "state": "Uttar Pradesh", "gender": "female", "age": 30, "annual_income": 100000, "girl_children": 1},
         {"ref": "2", "occupation": "farmer", "age": 50}]}).json()["results"]
     assert [x["ref"] for x in r] == ["1", "2"]
     assert "ksy" in {s["slug"] for s in r[0]["eligible"]}
