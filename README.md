@@ -191,7 +191,8 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | --- | --- | --- |
 | POST | `/chat` | SSE stream (or JSON with `"stream": false`): answer, citations, scheme cards, follow-up question |
 | POST | `/voice` | multipart `audio` (+ optional edited `transcript`) → transcript + same as `/chat` + `audio_url`; `transcribe_only=true` → transcript only (for editing), `speak_only=true` → `audio_url` for `transcript` |
-| POST | `/eligibility` | profile → ranked schemes with eligible / maybe / no + reasons + follow-up |
+| POST | `/eligibility` | profile → schemes in "apply for this first" order with eligible / maybe / no + reasons + `checks` (every rule as ok / fail / unknown), `top` (Top 3 to apply for now: money you get, deadline, effort), the smart next question (`follow_up` with `settles`: how many "maybe" schemes one answer decides), `benefit_monthly`, `documents_canonical` |
+| POST | `/why` | `{slug, profile, lang}` → "Why this result": each rule as ok / fail / unknown next to the official eligibility sentence it comes from |
 | POST | `/search` | retrieval only: `{query, state?, category?, mode: vector\|hybrid\|rerank, k}` |
 | GET | `/schemes/{slug}` | scheme detail, documents, source, last checked, verification |
 | GET | `/schemes/{slug}/reminder.ics?days_before=3&lang=en` | `text/calendar`: an all-day reminder N days before the published deadline (404 when there is none) |
@@ -221,7 +222,7 @@ and `GEMINI_API_KEY` secrets). Scheme status: **verified** = checked by hand aga
 | POST | `/forecast` | `{profile, members?, years, event?, lang}` → schemes that open / close per year and per member, life-event diff (F18) |
 | POST | `/rejection/decode` | `{text, slug?, lang}` → reason, fix steps, documents, `can_reapply` (only from the scheme text); `/rejection/decode/image` multipart photo, read in memory (F19) |
 | POST | `/rti` | `{slug, application_date?, lang}` → RTI application (Section 6(1)) with [bracketed] personal fields and fee note; `/rti/pdf` (F20) |
-| GET | `/escalation?slug=&applied_on=` | ladder steps with `available_from` dates and legal basis (F20) |
+| GET | `/escalation?slug=&applied_on=&rti_filed_on=` | ladder steps with `available_from` dates and legal basis (F20); the first and second appeal count from the RTI filing date (Section 19(1)), so without `rti_filed_on` they say "30 days after you file your RTI" |
 | POST | `/check/image` | multipart screenshot (read in memory) → same as `/check`; `/check` now also returns `level` (green / yellow / red), `urls[]`, `flags[]`, `share_text` (F21) |
 | GET | `/portal-windows?state=&slugs=` | windows: open / opens_soon / upcoming / closed / not_announced, from official notices (F22) |
 | GET | `/criteria/export?state=` | gzip criteria bundle (central + that state) for the offline rule engine (F25) |
@@ -236,6 +237,7 @@ SSE events, in order:
 | Event | Payload |
 | --- | --- |
 | `meta` | `session_id`, `lang`, `intent` (`find_schemes` / `scheme_question`), `profile`, `trace_id` |
+| `cards` | `schemes[]`: the rule engine's matches, sent before retrieval and the LLM so they show at once |
 | `token` | `text`: the next piece of the answer as the LLM writes it |
 | `revise` | `text`: the self-check changed the answer, replace what was streamed |
 | `final` | `answer {text, lang, citations[], refused, disclaimer}`, `schemes[]` (cards), `follow_up {field, question, affects, options?}`, `self_check`, `retrieval`, `timings_ms`, `cached` |
@@ -264,15 +266,21 @@ The same 100 questions (40 Hindi, 30 Hinglish, 30 English; about a third describ
 scheme) plus 10 trick questions about schemes that don't exist run through four setups:
 [eval/build_questions.py](eval/build_questions.py), [eval/run_eval.py](eval/run_eval.py).
 
+**Automatic accuracy tests** ([eval/accuracy.py](eval/accuracy.py), [eval/accuracy/people.json](eval/accuracy/people.json)):
+51 sample people (the five demo stories and their variations, plus traps such as a farm labourer and a postdoctoral
+fellowship) × the schemes they should and shouldn't get, 169 checks, each with the official rule behind it. Result
+on 28 Dec 2026: **169/169 (100%)** on the committed offline sample; it runs in CI (`tests/test_accuracy.py`), so a
+wrong match fails the build. `python -m eval.accuracy --live` runs the same people against the live database.
+
 **Offline run** (hash embeddings, lexical reranker, extractive answers; 215-scheme corpus with the drafted criteria
-for the 18 eval schemes; 27 Nov 2026):
+for the 44 hand-drafted schemes; 28 Dec 2026):
 
 | Setup | Recall@5 | Faithfulness | Eligibility accuracy | Refusal (trick) | False refusals | p95 latency (s) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Vector only | 85% | — | — | 10/10 | 0 | 0.08 |
 | + BM25 hybrid | 95% | — | — | 10/10 | 0 | 0.09 |
 | + Reranker | 96% | — | — | 10/10 | 0 | 0.09 |
-| + Rule engine + self-check | 95% | — | 98% (60/61) | 10/10 | 0 | 0.09 |
+| + Rule engine + self-check | 95% | — | 100% (61/61) | 10/10 | 0 | 0.09 |
 
 Read these as a pipeline regression check, not the headline numbers: offline answers are extractive, so
 faithfulness is trivially 100% and is left out, and latency excludes every network call. Recall by language for
@@ -280,9 +288,12 @@ the last row: Hindi 93%, Hinglish 97%, English 97%.
 
 Eligibility accuracy compares rule-engine verdicts with hand labels for 10 personas × their candidate schemes
 ([eval/profiles.json](eval/profiles.json), labels taken from each scheme's official rules). With only the regex
-bootstrap criteria it is 46%; with the drafted criteria it is 98%. The one miss is a real limit: the widow pension
-needs widowhood, which isn't a profile field, so the engine says "eligible" where the right answer is "maybe". Cards
-show such conditions under "Also check" (`also_check`).
+bootstrap criteria it is 46%; with the drafted criteria it is 100%. Conditions the criteria fields can't hold are
+read from each scheme's name and official condition lines ([backend/rules/special.py](backend/rules/special.py)):
+researcher / PhD, tea or plantation worker, registered construction worker (labour card), a death in the family, a
+marriage coming up, pregnancy, daughters, class 10 passed, a state named in the text, organisations and community works
+(never a personal benefit) and narrow groups (patients, awards: at best "maybe"). Unknown → "maybe" and the follow-up
+asks; known and wrong → "no". The offline browser engine gets the same checks precomputed in its bundle (100% parity).
 
 **Live run** (Gemini embeddings + flash-lite + Gemini reranking, Supabase): run once every chunk has a vector
 (`python -m scripts.backfill_embeddings` reports what's left). Within the free tier, use the economical mode:

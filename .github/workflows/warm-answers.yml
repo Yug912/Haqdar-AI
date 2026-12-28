@@ -1,0 +1,38 @@
+name: warm-answers
+# Once a day (07:45 IST), ask the home page's example questions and the demo stories once, so the answers are cached
+# (24 h) and the first person to tap them gets them instantly. ~10 questions a day on the free Gemini tier.
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask the example questions
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "set the API_URL repository variable"; exit 0; fi
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request
+          api = os.environ["API_URL"].rstrip("/")
+          src = open("frontend/lib/i18n.ts", encoding="utf-8").read()
+          qs = []
+          for block in re.findall(r"examples:\s*\[(.*?)\]", src, re.S):
+              qs += re.findall(r'"([^"]+)"', block)
+          data = json.load(open("frontend/data/demo_personas.json", encoding="utf-8"))
+          qs += [p["question_hi"] for p in (data.get("personas", data) if isinstance(data, dict) else data)
+                 if p.get("question_hi")]
+          for q in dict.fromkeys(qs):
+              body = json.dumps({"message": q, "stream": False}).encode()
+              req = urllib.request.Request(f"{api}/chat", body, {"Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as r:
+                      print("ok", r.status, q[:60])
+              except Exception as exc:  # one failure must not stop the rest
+                  print("failed", q[:60], exc)
+              time.sleep(8)            # stay under the free tier's per-minute limit
+          PY
