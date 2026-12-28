@@ -1,7 +1,7 @@
 // API client for the Haqdar backend, with a contract-based mock fallback.
 import { mockChat, mockEligibility, mockScheme, mockUpdates, mockVoice } from "./mock";
 import type {
-  ChatEvent, CheckResult, Coverage, EligibilityResponse, GrievanceDraft, HouseholdResult, Lang, MemberResult, Profile,
+  ChatEvent, Check, CheckResult, Coverage, EligibilityResponse, GrievanceDraft, HouseholdResult, Lang, MemberResult, Profile,
   SchemeDetail, UpdateRow, Verdict, VoiceResult,
 } from "./types";
 
@@ -72,6 +72,12 @@ export async function* chat(message: string, opts: { lang?: Lang | "auto"; sessi
       }
     }
   }
+}
+
+/** POST /why: each rule of one scheme as ok / fail / unknown, with the official sentence behind it. */
+export function why(slug: string, profile: Profile, lang: Lang = "en") {
+  return json<{ slug: string; name: string; verdict: Verdict; checks: Check[]; source_url: string | null; note: string }>(
+    "/why", { method: "POST", body: JSON.stringify({ slug, profile, lang: lang === "hi" || lang === "hinglish" ? lang : "en" }) });
 }
 
 export function eligibility(profile: Profile, lang: Lang = "en"): Promise<EligibilityResponse> {

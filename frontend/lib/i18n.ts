@@ -149,6 +149,12 @@ export const FIELD_LABELS: Record<string, { en: string; hi: string }> = {
   disability: { en: "Disability", hi: "दिव्यांगता" }, bpl: { en: "BPL card", hi: "बीपीएल कार्ड" },
   marital_status: { en: "Marital status", hi: "वैवाहिक स्थिति" }, residence: { en: "Village / city", hi: "गाँव / शहर" },
   minority: { en: "Minority community", hi: "अल्पसंख्यक" },
+  education: { en: "Education", hi: "पढ़ाई" }, pregnant: { en: "Pregnant / new mother", hi: "गर्भवती / नई माँ" },
+  children: { en: "Children", hi: "बच्चे" }, girl_children: { en: "Daughters", hi: "बेटियाँ" },
+  ration_card: { en: "Ration card", hi: "राशन कार्ड" }, ex_serviceman: { en: "Ex-serviceman", hi: "पूर्व सैनिक" },
+  labour_card: { en: "Labour board card", hi: "श्रमिक कार्ड" },
+  family_death: { en: "Death of an earning family member", hi: "परिवार में कमाने वाले की मृत्यु" },
+  marriage_planned: { en: "Marriage coming up in the family", hi: "परिवार में होने वाली शादी" },
 };
 
 export function inr(n: number, lang: string): string {

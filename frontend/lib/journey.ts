@@ -47,8 +47,11 @@ const HAVE_KEY = "haqdar.haveDocs";
 export function loadHave(): string[] {
   try { return JSON.parse(localStorage.getItem(HAVE_KEY) || "[]"); } catch { return []; }
 }
+/** Fired on this page whenever the saved documents list changes, so every panel showing it stays in step. */
+export const HAVE_EVENT = "haqdar:have-docs";
 export function saveHave(ids: string[]): void {
   try { localStorage.setItem(HAVE_KEY, JSON.stringify(ids)); } catch { /* storage blocked */ }
+  try { window.dispatchEvent(new Event(HAVE_EVENT)); } catch { /* no window (server render) */ }
 }
 
 export interface DocType { id: string; label: string; label_en: string; label_hi: string }

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { StoryBar } from "@/components/StoryBar";
 import { useEffect, useState, type ReactNode } from "react";
 import { USE_MOCK } from "@/lib/api";
-import { usePrefs } from "./Prefs";
+import { ANSWER_LANGS, ANSWER_LANG_NAMES, usePrefs } from "./Prefs";
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { lang, setLang, large, setLarge, sahayak, setSahayak, t } = usePrefs();
+  const { lang, setLang, large, setLarge, sahayak, setSahayak, answerLang, setAnswerLang, t } = usePrefs();
   const [online, setOnline] = useState(true);
 
   useEffect(() => {
@@ -53,6 +53,17 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             A<span className="text-lg">A</span>
           </button>
+          <label className="flex items-center gap-1 text-xs text-stone-600" title={lang === "hi" ? "जवाब किस भाषा में चाहिए" : "Language for answers (12 languages)"}>
+            <span aria-hidden>🗣</span>
+            <span className="sr-only">{lang === "hi" ? "जवाब की भाषा" : "Answer language"}</span>
+            <select value={answerLang} onChange={(e) => setAnswerLang(e.target.value as typeof answerLang)}
+              className="rounded-full border border-stone-300 bg-white px-2 py-1.5 text-sm"
+              aria-label={lang === "hi" ? "जवाब की भाषा" : "Answer language"}>
+              {(["auto", ...ANSWER_LANGS] as const).map((l) => (
+                <option key={l} value={l}>{l === "auto" ? (lang === "hi" ? "अपने-आप" : "Auto") : ANSWER_LANG_NAMES[l]}</option>
+              ))}
+            </select>
+          </label>
           <div className="flex overflow-hidden rounded-full border border-stone-300" role="group" aria-label="Language">
             {(["hi", "en"] as const).map((l) => (
               <button

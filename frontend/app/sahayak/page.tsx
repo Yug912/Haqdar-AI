@@ -24,7 +24,7 @@ const L = {
 };
 
 export default function SahayakPage() {
-  const { lang, setLarge } = usePrefs();
+  const { lang, large, setLarge, sahayak } = usePrefs();
   const l = lang === "hi" ? L.hi : L.en;
   const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
@@ -54,7 +54,16 @@ export default function SahayakPage() {
     }
   }, [lang]);
 
-  useEffect(() => { setLarge(true); }, [setLarge]);
+  // big text while on this page; leaving it restores the person's own setting (unless Sahayak mode is on)
+  const largeBefore = useRef(large);
+  useEffect(() => {
+    largeBefore.current = large;
+    setLarge(true);
+    return () => { if (!sahayakRef.current) setLarge(largeBefore.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const sahayakRef = useRef(sahayak);
+  sahayakRef.current = sahayak;
   useEffect(() => { if (started && q && !top) say(lang === "hi" ? q.hi : q.en); }, [started, i, q, top, lang, say]);
 
   async function finish(p: Profile) {

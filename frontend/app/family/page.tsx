@@ -11,7 +11,9 @@ import type { HouseholdResult, Lang, Profile } from "@/lib/types";
 
 type Member = Profile & { label?: string };
 const SHARED: (keyof Profile)[] = ["state", "annual_income", "bpl", "residence", "social_category", "minority", "land_acres"];
-const OWN: (keyof Profile)[] = ["age", "gender", "occupation", "marital_status", "disability"];
+const OWN: (keyof Profile)[] = ["age", "gender", "occupation", "marital_status", "disability", "education", "pregnant"];
+/** A member with none of their own details filled in would get a generic list: leave them out. */
+const filled = (m: Member) => OWN.some((k) => m[k] !== undefined && m[k] !== "");
 
 export default function FamilyPage() {
   const { lang, t } = usePrefs();
@@ -23,11 +25,16 @@ export default function FamilyPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
+  const [empty, setEmpty] = useState(false);
+
   async function run() {
+    const people = members.filter(filled);
+    setEmpty(people.length === 0);
+    if (!people.length) return;
     setBusy(true);
     setError(false);
     try {
-      setRes(await household(shared, members, lang as Lang));
+      setRes(await household(shared, people, lang as Lang));
     } catch {
       setError(true);
     } finally {
@@ -82,6 +89,11 @@ export default function FamilyPage() {
       </div>
 
       {error && <p className="card text-rose-800">{t.errNetwork}</p>}
+      {empty && (
+        <p role="alert" className="card border-amber-300 bg-amber-50 text-amber-900">
+          {lang === "hi" ? "कम से कम एक सदस्य की उम्र, लिंग या काम भरें।" : "Fill in at least one member's age, gender or work."}
+        </p>
+      )}
       {res && (
         <>
           {res.money.eligible_total > 0 && (

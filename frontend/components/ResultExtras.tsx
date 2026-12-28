@@ -2,10 +2,10 @@
 // "Money you may be missing" banner + document readiness for the eligible schemes on a result page.
 import { useEffect, useMemo, useState } from "react";
 import { inr } from "@/lib/i18n";
+import { HAVE_EVENT, loadHave, saveHave } from "@/lib/journey";
 import type { EligibilityItem, Money } from "@/lib/types";
 import { usePrefs } from "./Prefs";
 
-const DOCS_KEY = "haqdar.docs.have";
 
 export function MoneyBanner({ money }: { money?: Money | null }) {
   const { lang, t } = usePrefs();
@@ -29,40 +29,37 @@ export function MoneyBanner({ money }: { money?: Money | null }) {
   );
 }
 
-function norm(d: string): string {
-  return d.toLowerCase().replace(/[^a-zऀ-ॿ ]/g, " ").replace(/\s+/g, " ").trim();
-}
-
 /** Tick the documents you have (saved on this device); see which eligible schemes you can apply to now. */
 export function DocumentReadiness({ schemes }: { schemes: EligibilityItem[] }) {
   const { t } = usePrefs();
-  const [have, setHave] = useState<Record<string, boolean>>({});
+  // the one saved list ("haqdar.haveDocs", standard ids): the Documents tab and the plan read the same one
+  const [have, setHave] = useState<string[]>([]);
   useEffect(() => {
-    try { setHave(JSON.parse(localStorage.getItem(DOCS_KEY) || "{}")); } catch { setHave({}); }
+    setHave(loadHave());
+    const sync = () => setHave(loadHave());
+    window.addEventListener(HAVE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(HAVE_EVENT, sync); window.removeEventListener("storage", sync); };
   }, []);
-  const toggle = (k: string) => {
-    const next = { ...have, [k]: !have[k] };
-    setHave(next);
-    localStorage.setItem(DOCS_KEY, JSON.stringify(next));
-  };
+  const toggle = (k: string) => saveHave(have.includes(k) ? have.filter((x) => x !== k) : [...have, k]);
 
-  const eligible = schemes.filter((s) => s.verdict === "eligible" && (s.documents_required || []).length);
+  const eligible = schemes.filter((s) => s.verdict === "eligible" && (s.documents_canonical || []).length);
   // Most-needed documents first: each counted once per scheme.
   const docs = useMemo(() => {
     const count = new Map<string, { label: string; n: number }>();
     for (const s of eligible) {
-      for (const d of new Set((s.documents_required || []).map(norm))) {
-        const label = (s.documents_required || []).find((x) => norm(x) === d) || d;
-        const cur = count.get(d) || { label, n: 0 };
+      for (const d of s.documents_canonical || []) {
+        const cur = count.get(d.id) || { label: d.label, n: 0 };
         cur.n += 1;
-        count.set(d, cur);
+        count.set(d.id, cur);
       }
     }
     return [...count.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 15);
   }, [eligible]);
 
   if (!eligible.length) return null;
-  const ready = eligible.filter((s) => (s.documents_required || []).every((d) => have[norm(d)]));
+  const missing = (s: EligibilityItem) => (s.documents_canonical || []).filter((d) => !have.includes(d.id));
+  const ready = eligible.filter((s) => missing(s).length === 0);
   const blocked = eligible.filter((s) => !ready.includes(s));
 
   return (
@@ -74,8 +71,8 @@ export function DocumentReadiness({ schemes }: { schemes: EligibilityItem[] }) {
       <ul className="flex flex-wrap gap-2">
         {docs.map(([k, { label, n }]) => (
           <li key={k}>
-            <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm ${have[k] ? "border-emerald-400 bg-emerald-50" : "border-stone-300"}`}>
-              <input type="checkbox" checked={!!have[k]} onChange={() => toggle(k)} />
+            <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm ${have.includes(k) ? "border-emerald-400 bg-emerald-50" : "border-stone-300"}`}>
+              <input type="checkbox" checked={have.includes(k)} onChange={() => toggle(k)} />
               {label} <span className="text-xs text-stone-500">×{n}</span>
             </label>
           </li>
@@ -90,7 +87,7 @@ export function DocumentReadiness({ schemes }: { schemes: EligibilityItem[] }) {
           <p className="font-medium text-amber-800">{t.getFirst}:</p>
           <ul className="mt-1 space-y-0.5">
             {blocked.slice(0, 6).map((s) => (
-              <li key={s.slug}>{s.name}: {(s.documents_required || []).filter((d) => !have[norm(d)]).join(", ")}</li>
+              <li key={s.slug}>{s.name}: {missing(s).map((d) => d.label).join(", ")}</li>
             ))}
           </ul>
         </div>

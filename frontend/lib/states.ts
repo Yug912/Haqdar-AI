@@ -10,4 +10,4 @@ export const STATES = [
 
 export const OCCUPATIONS = ["farmer", "dairy_farmer", "fisherman", "labourer", "construction_worker", "street_vendor",
   "artisan", "weaver", "student", "unemployed", "salaried", "self_employed", "entrepreneur", "teacher",
-  "health_worker", "safai_karamchari", "artist", "sportsperson", "journalist", "ex_serviceman", "lawyer"];
+  "health_worker", "safai_karamchari", "artist", "sportsperson", "journalist", "ex_serviceman", "lawyer", "researcher", "tea_worker"];

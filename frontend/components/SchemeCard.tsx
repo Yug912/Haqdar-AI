@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import type { Citation, SchemeCard as Card, Verdict, Verification } from "@/lib/types";
-import { FIELD_LABELS, inr } from "@/lib/i18n";
+import { FIELD_LABELS } from "@/lib/i18n";
+import { Amount, WhyResult } from "./Decide";
 import { usePrefs } from "./Prefs";
 
 const VERDICT_STYLE: Record<Verdict, string> = {
@@ -32,7 +33,7 @@ export function VerificationBadge({ value }: { value: Verification | null | unde
   );
 }
 
-export function SchemeCard({ card }: { card: Card }) {
+export function SchemeCard({ card, profile }: { card: Card; profile?: import("@/lib/types").Profile }) {
   const { lang, t } = usePrefs();
   const name = lang === "hi" && card.name_hi ? card.name_hi : card.name;
   const verdict = card.verdict;
@@ -52,9 +53,7 @@ export function SchemeCard({ card }: { card: Card }) {
           {card.closed ? t.closedOn : t.closesOn}: {formatDate(card.closes_on, lang)}
         </p>
       )}
-      {card.benefit_amount ? (
-        <p className="text-sm font-semibold text-emerald-800">≈ {inr(card.benefit_amount, lang)}</p>
-      ) : null}
+      {card.benefit_amount ? <p><Amount yearly={card.benefit_amount} monthly={card.benefit_monthly} /></p> : null}
       {card.benefits && <p className="text-stone-700">{card.benefits}</p>}
       {card.apply_mode && card.apply_mode.length > 0 && (
         <p className="text-xs text-stone-500">
@@ -76,6 +75,8 @@ export function SchemeCard({ card }: { card: Card }) {
       {card.also_check && card.also_check.length > 0 && (
         <p className="text-sm text-stone-600"><span className="font-medium">{t.alsoCheck}:</span> {card.also_check.join("; ")}</p>
       )}
+
+      {profile && <WhyResult slug={card.slug} checks={card.checks} profile={profile} />}
 
       {card.documents_required.length > 0 && (
         <div>
@@ -106,22 +107,43 @@ export function SchemeCard({ card }: { card: Card }) {
   );
 }
 
-/** Answer text with [n] markers turned into links to the cited official page. */
+/** Inline pieces: [n] citation links and **bold**; stray markdown asterisks are dropped. */
+function inline(text: string, byN: Map<number, Citation>, key: string) {
+  return text.split(/(\[\d+\]|\*\*[^*]+\*\*)/g).map((p, i) => {
+    const m = p.match(/^\[(\d+)\]$/);
+    if (m) {
+      const c = byN.get(Number(m[1]));
+      return c?.source_url ? (
+        <a key={`${key}-${i}`} href={c.source_url} target="_blank" rel="noopener noreferrer" className="cite"
+           title={`${c.name} — ${c.section.replace(/_/g, " ")}`}>{m[1]}</a>
+      ) : <span key={`${key}-${i}`} className="cite">{m[1]}</span>;
+    }
+    const b = p.match(/^\*\*([^*]+)\*\*$/);
+    if (b) return <strong key={`${key}-${i}`}>{b[1]}</strong>;
+    return <span key={`${key}-${i}`}>{p.replace(/\*+/g, "")}</span>;
+  });
+}
+
+/** Answer text: "* item" / "- item" / "1. item" lines become a list, [n] markers link to the cited official page. */
 export function AnswerText({ text, citations }: { text: string; citations: Citation[] }) {
   const byN = new Map(citations.map((c) => [c.n, c]));
-  const parts = text.split(/(\[\d+\])/g);
+  // the model sometimes runs bullets together on one line ("... [1]. * Next point")
+  const lines = text.replace(/\s+\*\s+(?=\S)/g, "\n* ").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const blocks: { list: boolean; items: string[] }[] = [];
+  for (const l of lines) {
+    const item = l.match(/^(?:[*•-]|\d+[.)])\s+(.*)$/);
+    const last = blocks[blocks.length - 1];
+    if (item) { if (last?.list) last.items.push(item[1]); else blocks.push({ list: true, items: [item[1]] }); }
+    else blocks.push({ list: false, items: [l] });
+  }
   return (
-    <p className="whitespace-pre-wrap leading-relaxed">
-      {parts.map((p, i) => {
-        const m = p.match(/^\[(\d+)\]$/);
-        if (!m) return <span key={i}>{p}</span>;
-        const c = byN.get(Number(m[1]));
-        return c?.source_url ? (
-          <a key={i} href={c.source_url} target="_blank" rel="noopener noreferrer" className="cite"
-             title={`${c.name} — ${c.section.replace(/_/g, " ")}`}>{m[1]}</a>
-        ) : <span key={i} className="cite">{m[1]}</span>;
-      })}
-    </p>
+    <div className="space-y-2 leading-relaxed">
+      {blocks.map((b, i) => b.list ? (
+        <ul key={i} className="list-disc space-y-1 pl-5">
+          {b.items.map((it, j) => <li key={j}>{inline(it, byN, `${i}-${j}`)}</li>)}
+        </ul>
+      ) : <p key={i}>{inline(b.items[0], byN, String(i))}</p>)}
+    </div>
   );
 }
 

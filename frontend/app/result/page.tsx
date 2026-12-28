@@ -1,9 +1,10 @@
 "use client";
 // Shareable result: /result?p=<base64url profile>&l=<hi|en> -> POST /eligibility -> ranked scheme list.
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AlertsOptIn } from "@/components/AlertsOptIn";
+import { Amount, NextQuestion, TopPicks, WhyResult } from "@/components/Decide";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { ConflictsPanel, DocumentsTab, JourneyLinks } from "@/components/JourneyPanels";
 import { usePrefs } from "@/components/Prefs";
@@ -11,17 +12,19 @@ import { DocumentReadiness, MoneyBanner } from "@/components/ResultExtras";
 import { SaveAndQr, WhatIf, WhyNot } from "@/components/ResultTools";
 import { formatDate, VerificationBadge } from "@/components/SchemeCard";
 import { eligibility } from "@/lib/api";
-import { FIELD_LABELS, inr } from "@/lib/i18n";
-import { decodeProfile } from "@/lib/share";
+import { FIELD_LABELS } from "@/lib/i18n";
+import { decodeProfile, encodeProfile } from "@/lib/share";
 import type { EligibilityResponse, Verdict } from "@/lib/types";
 
 const ORDER: Verdict[] = ["eligible", "maybe", "no"];
 
 function Result() {
   const params = useSearchParams();
+  const router = useRouter();
   const { lang, setLang, t } = usePrefs();
   const [data, setData] = useState<EligibilityResponse | null>(null);
   const [error, setError] = useState(false);
+  const [offlineReady, setOfflineReady] = useState(false);
   const [tab, setTab] = useState<"schemes" | "documents">(params.get("tab") === "documents" ? "documents" : "schemes");
   useEffect(() => { if (params.get("tab") === "documents") setTab("documents"); }, [params]);
   const profile = decodeProfile(params.get("p"));
@@ -36,12 +39,19 @@ function Result() {
     eligibility(profile, lang).then((d) => {
       setData(d);
       if (d.money) import("@/lib/tracker").then((m) => m.rememberEligibleTotal(d.money?.eligible_total ?? 0));
-      if (!d.offline) import("@/lib/offline").then((m) => m.primeOffline(profile.state));   // ready for next time offline
+      if (!d.offline) import("@/lib/offline").then((m) => m.primeOffline(profile.state))   // ready for next time offline
+        .then(() => import("@/lib/offline")).then((m) => setOfflineReady(!!m.offlineMeta())).catch(() => undefined);
     }).catch(() => setError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.get("p"), lang]);
 
   if (!profile) return <p className="card">{t.notFound}</p>;
+
+  // the smart next question: one tap updates the profile and re-checks every scheme
+  function answer(field: string, value: unknown) {
+    const next = { ...profile, [field]: value };
+    router.replace(`/result?p=${encodeProfile(next)}&l=${lang}`, { scroll: false });
+  }
 
   return (
     <div className="space-y-4">
@@ -65,6 +75,8 @@ function Result() {
         </p>
       )}
       {data && <MoneyBanner money={data.money} />}
+      {data && <TopPicks top={data.top} />}
+      {data && <NextQuestion fu={data.follow_up} onAnswer={answer} />}
       {data && <JourneyLinks profile={profile} />}
       {data && <ConflictsPanel profile={profile} />}
       {data && (
@@ -96,7 +108,7 @@ function Result() {
               <div key={s.slug} className="card hover:border-emerald-400">
                 <Link href={`/scheme/${encodeURIComponent(s.slug)}`} className="block">
                 <p className="font-medium">{s.name}
-                  {s.benefit_amount && !s.closed ? <span className="ml-2 text-sm font-semibold text-emerald-800">≈ {inr(s.benefit_amount, lang)}</span> : null}
+                  {s.benefit_amount && !s.closed ? <span className="ml-2"><Amount yearly={s.benefit_amount} monthly={s.benefit_monthly} /></span> : null}
                   {s.closes_on ? <span className={`ml-2 text-xs ${s.closed ? "text-rose-800" : "text-amber-800"}`}>{s.closed ? t.closedOn : t.closesOn} {formatDate(s.closes_on, lang)}</span> : null}
                 </p>
                 {s.reasons.length > 0 && <p className="text-sm text-stone-600">{s.reasons.join(" · ")}</p>}
@@ -104,6 +116,7 @@ function Result() {
                   <p className="text-sm text-amber-800">{t.missingInfo}: {s.missing.map((m) => FIELD_LABELS[m]?.[lang] ?? m).join(", ")}</p>
                 )}
                 </Link>
+                <WhyResult slug={s.slug} checks={s.checks} profile={profile} />
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
                   <VerificationBadge value={s.verification} /> {t.lastChecked}: {formatDate(s.last_checked, lang)}
                   <span className="ml-auto"><FeedbackButton slug={s.slug} name={s.name} verdict={s.verdict} profile={profile} /></span>
@@ -115,6 +128,12 @@ function Result() {
       })}
       {data && tab === "schemes" && <WhyNot schemes={data.schemes} />}
       {data && <WhatIf profile={profile} base={data.schemes} />}
+      {offlineReady && !data?.offline && (
+        <p className="text-xs text-stone-500">
+          📴 {lang === "hi" ? "बिना इंटरनेट के लिए सहेजा गया: इंटरनेट बंद करके भी यहाँ जानकारी बदलें, नतीजे फ़ोन पर ही मिलेंगे।"
+            : "Saved for offline use: turn off the internet and change a detail; your phone will still give verdicts."}
+        </p>
+      )}
       <SaveAndQr profile={profile} />
       <AlertsOptIn profile={profile} />
       <Link href="/" className="btn-secondary">← {t.back}</Link>

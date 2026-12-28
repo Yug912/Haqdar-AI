@@ -17,6 +17,37 @@ export interface Profile {
   marital_status?: "never_married" | "married" | "widowed" | "divorced" | "separated";
   residence?: "rural" | "urban";
   minority?: boolean;
+  education?: "none" | "primary" | "secondary" | "higher_secondary" | "graduate" | "postgraduate";
+  pregnant?: boolean;
+  children?: number;
+  girl_children?: number;
+  ration_card?: "AAY" | "PHH" | "NPHH" | "none";
+  ex_serviceman?: boolean;
+  labour_card?: boolean;      // registered with the labour / construction workers' board
+  family_death?: boolean;     // an earning member of the family died
+  marriage_planned?: boolean; // a (daughter's) marriage is coming up
+}
+
+/** "Why this result": one checked condition. */
+export interface Check {
+  field: string;
+  status: "ok" | "fail" | "unknown";
+  text: string;
+  official?: string;          // the official eligibility sentence behind it (from POST /why)
+}
+
+/** "Top 3 to apply for now" (features/ranking.py). */
+export interface TopPick {
+  slug: string;
+  name: string;
+  verdict: Verdict | null;
+  value: number;
+  why: string[];
+  reasons: string[];
+  source_url: string | null;
+  benefit_amount?: number | null;
+  documents_required: string[];
+  closes_on?: string | null;
 }
 
 export interface Citation {
@@ -36,6 +67,7 @@ export interface Answer {
   citations: Citation[];
   refused: boolean;
   disclaimer: string;
+  source?: "llm" | "rules";   // "rules" = written from the rule engine's matches (no LLM)
 }
 
 export interface SchemeCard {
@@ -54,15 +86,19 @@ export interface SchemeCard {
   last_checked: string | null;
   verification: Verification | null;
   benefit_amount?: number | null;
+  benefit_monthly?: number | null;
   apply_mode?: string[];
   closes_on?: string | null;
   closed?: boolean | null;
+  checks?: Check[];
 }
 
 export interface FollowUp {
   field: string;
   question: string;
   affects?: number;
+  settles?: number;        // schemes this one answer decides outright
+  maybe_total?: number;
   options?: string[];
 }
 
@@ -82,6 +118,7 @@ export interface ChatFinal {
 export type ChatEvent =
   | { type: "meta"; session_id: string; lang: Lang; intent: string; profile: Profile }
   | { type: "token"; text: string }
+  | { type: "cards"; schemes: SchemeCard[] }   // the rule engine's matches, sent before the answer
   | { type: "revise"; text: string }
   | ({ type: "final" } & ChatFinal)
   | { type: "error"; detail: string };
@@ -104,6 +141,9 @@ export interface EligibilityItem {
   nearest?: { slug: string; name: string; verdict: Verdict } | null;
   closes_on?: string | null;
   closed?: boolean | null;
+  benefit_monthly?: number | null;
+  checks?: Check[];
+  documents_canonical?: { id: string; label: string }[];
 }
 
 export interface MemberResult {
@@ -144,6 +184,7 @@ export interface EligibilityResponse {
   schemes: EligibilityItem[];
   follow_up: FollowUp | null;
   money?: Money | null;
+  top?: TopPick[];                     // "Top 3 to apply for now"
   offline?: { generated: string };     // answered on this phone by lib/engine.ts (F25)
 }
 
@@ -212,7 +253,8 @@ export interface UpdateRow {
   added: number;
   updated: number;
   inactive: number;
-  details: { summary?: string; new?: string[]; updated?: string[]; inactive?: string[]; source?: string };
+  details: { summary?: string; new?: string[]; updated?: string[]; inactive?: string[]; source?: string;
+             names?: Record<string, string> };
 }
 
 export interface VoiceResult extends Partial<ChatFinal> {

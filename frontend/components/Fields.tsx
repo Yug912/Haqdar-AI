@@ -44,7 +44,10 @@ export function Field({ name, p, set }: { name: keyof Profile; p: Profile; set: 
     case "social_category": input = choose(["General", "OBC", "SC", "ST", "EWS"]); break;
     case "marital_status": input = choose(["never_married", "married", "widowed", "divorced", "separated"]); break;
     case "residence": input = choose(["rural", "urban"]); break;
-    case "bpl": case "disability": case "minority": input = yesNo; break;
+    case "education": input = choose(["none", "primary", "secondary", "higher_secondary", "graduate", "postgraduate"]); break;
+    case "ration_card": input = choose(["AAY", "PHH", "NPHH", "none"]); break;
+    case "bpl": case "disability": case "minority": case "pregnant": case "ex_serviceman": case "labour_card":
+    case "family_death": case "marriage_planned": input = yesNo; break;
     default:
       input = (
         <input type="number" min={0} inputMode="numeric" className={box} value={(v as number | undefined) ?? ""}

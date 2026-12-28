@@ -9,19 +9,20 @@ import { UpdatesPanel } from "@/components/UpdatesPanel";
 import { ListenButton, VoiceInput } from "@/components/VoiceInput";
 import { ApiError, chat } from "@/lib/api";
 import { encodeProfile, loadProfile } from "@/lib/share";
-import type { ChatFinal, Profile } from "@/lib/types";
+import type { ChatFinal, Profile, SchemeCard as Card } from "@/lib/types";
 
 interface Msg {
   id: number;
   role: "user" | "assistant";
   text: string;
   final?: ChatFinal;
+  cards?: Card[];          // the rule engine's matches, shown before the answer is written
   streaming?: boolean;
   error?: string;
 }
 
 export default function Home() {
-  const { lang, t, sahayak } = usePrefs();
+  const { lang, t, sahayak, answerLang } = usePrefs();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [fromVoice, setFromVoice] = useState(false);
@@ -56,10 +57,12 @@ export default function Home() {
     setMsgs((m) => [...m, { id: uid, role: "user", text: message }, { id: aid, role: "assistant", text: "", streaming: true }]);
     let acc = "";
     try {
-      for await (const ev of chat(message, { lang: "auto", sessionId })) {
+      for await (const ev of chat(message, { lang: answerLang, sessionId })) {
         if (ev.type === "meta") {
           setSessionId(ev.session_id);
           sessionStorage.setItem("haqdar.session", ev.session_id);
+        } else if (ev.type === "cards") {
+          patch(aid, { cards: ev.schemes });
         } else if (ev.type === "token") {
           acc += ev.text;
           patch(aid, { text: acc });
@@ -175,7 +178,9 @@ export default function Home() {
               </div>
             )}
 
-            {m.final?.schemes.map((c) => <SchemeCard key={c.slug} card={c} />)}
+            {(m.final?.schemes ?? m.cards ?? []).map((c) => (
+              <SchemeCard key={c.slug} card={c} profile={m.final?.profile ?? profile} />
+            ))}
           </div>
         ),
       )}

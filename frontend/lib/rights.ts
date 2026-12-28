@@ -71,6 +71,8 @@ export interface LadderStep {
   detail: string;
   day: number;
   available_from: string | null;
+  counts_from?: "applied" | "rti_filed";   // appeals count from the RTI filing date (Section 19(1))
+  when_text?: string | null;               // "30 days after you file your RTI" when that date isn't known yet
   status: "now" | "later" | null;
   basis: "law" | "suggested";
   basis_note: string;
@@ -79,9 +81,10 @@ export interface LadderStep {
 }
 export interface Ladder { slug: string; scheme: string; applied_on: string | null; current_step: string | null; steps: LadderStep[]; cpgrams_url: string; rti_online_url: string }
 
-export function escalation(slug: string, appliedOn: string | null, lang: Lang): Promise<Ladder> {
+export function escalation(slug: string, appliedOn: string | null, lang: Lang, rtiFiledOn: string | null = null): Promise<Ladder> {
   const q = new URLSearchParams({ slug, lang: apiLang(lang) });
   if (appliedOn) q.set("applied_on", appliedOn);
+  if (rtiFiledOn) q.set("rti_filed_on", rtiFiledOn);
   return getJson(`/escalation?${q}`);
 }
 

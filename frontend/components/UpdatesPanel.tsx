@@ -24,7 +24,9 @@ export function UpdatesPanel() {
       ) : (
         <ul className="mt-2 space-y-2 text-sm">
           {rows.map((r) => {
-            const slugs = [...(r.details.updated ?? []), ...(r.details.new ?? [])].slice(0, 4);
+            // only schemes we can name (a code means nothing to a reader; gone schemes have no page)
+            const names = r.details.names ?? {};
+            const slugs = [...(r.details.updated ?? []), ...(r.details.new ?? [])].filter((s) => names[s]).slice(0, 4);
             return (
               <li key={r.id} className="flex flex-col gap-0.5">
                 <span>
@@ -35,7 +37,7 @@ export function UpdatesPanel() {
                   <span className="flex flex-wrap gap-1">
                     {slugs.map((s) => (
                       <Link key={s} href={`/scheme/${encodeURIComponent(s)}`} className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
-                        {s}
+                        {names[s]}
                       </Link>
                     ))}
                   </span>

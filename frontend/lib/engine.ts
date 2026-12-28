@@ -22,6 +22,16 @@ export interface Criteria {
   minority?: boolean | null;
   _extracted_by?: string | null;
   _not_expressible?: string[] | null;
+  _requires?: Requirement[] | null;   // special conditions, precomputed by backend/rules/special.py
+  _open?: string[] | null;            // official conditions still unchecked (shown as "also check")
+}
+export interface Requirement {
+  key: string;
+  op: "any_of" | "true" | "min" | "min_level" | "never" | "confirm" | "either";
+  options?: Requirement[];
+  field?: string;
+  values?: string[];
+  value?: number | string;
 }
 export interface BundleScheme {
   id: number;
@@ -36,12 +46,15 @@ export interface BundleScheme {
   source_url?: string | null;
   closes_on?: string;
   closed?: boolean;
+  pension_group?: string | null;
 }
 export interface Tables {
   aliases: Record<string, string>;
   short_codes: Record<string, string>;
   occupation_implies: Record<string, string[]>;
   marital_implies: Record<string, string[]>;
+  education_levels?: string[];
+  req_labels?: Record<string, Record<string, string>>;
 }
 export interface Bundle extends Tables { version: number; generated: string; state: string | null; schemes: BundleScheme[] }
 export interface EngineVerdict {
@@ -152,11 +165,51 @@ function humanCriteria(s: BundleScheme): boolean {
 const has = (v: unknown) => v !== null && v !== undefined && v !== "" && v !== false && v !== 0;
 const isSet = (v: unknown) => v !== null && v !== undefined;
 
+function reqLabel(req: Requirement, t: Tables, lang: string): string {
+  const labels = (t.req_labels || {})[req.key] || {};
+  const lab = labels[lang] || labels.en || req.key;
+  return lab.replace("{v}", (req.values || []).join(", "));
+}
+
+/** backend/rules/engine.py _check_requirement: true = met, false = not met, null = the profile doesn't say. */
+function checkRequirement(req: Requirement, profile: EProfile, t: Tables): boolean | null {
+  if (req.op === "never") return false;
+  if (req.op === "confirm") return null;
+  if (req.op === "either") {                 // met if any option is met; unknown if none met but one is unknown
+    const results = (req.options || []).map((o) => checkRequirement(o, profile, t));
+    return results.includes(true) ? true : results.includes(null) ? null : false;
+  }
+  const fld = req.field || "";
+  let val = fld ? profile[fld] : undefined;
+  if (req.op === "any_of") {
+    if (!val) return null;
+    if (fld === "state") {
+      const want = new Set((req.values || []).map((x) => normaliseState(x, t)));
+      return want.has(normaliseState(val, t));
+    }
+    if (fld !== "occupation") return (req.values || []).includes(String(val));
+    const mine = occupations(val, t);
+    return (req.values || []).some((x) => mine.has(x));
+  }
+  if (req.op === "true") return isSet(val) ? Boolean(val) : null;
+  if (req.op === "min") {
+    if (fld === "girl_children" && profile.gender === "female" && isSet(profile.age) && Number(profile.age) < 18) return true;
+    if (!isSet(val) && fld === "children" && profile.girl_children) val = profile.girl_children;
+    return isSet(val) ? Number(val) >= Number(req.value) : null;
+  }
+  if (req.op === "min_level") {
+    if (!val) return null;
+    const levels = t.education_levels || [];
+    return levels.indexOf(String(val)) >= levels.indexOf(String(req.value));
+  }
+  return null;
+}
+
 export function evaluateOne(profile: EProfile, scheme: BundleScheme, t: Tables, lang = "en"): EngineVerdict {
   const tx = T[lang] || T.en;
   const c: Criteria = scheme.criteria || {};
   const v: EngineVerdict = { scheme_id: scheme.id, slug: scheme.slug, name: scheme.name, verdict: "eligible",
-    reasons: [], missing: [], also_check: [...(c._not_expressible || [])] };
+    reasons: [], missing: [], also_check: [...(c._open ?? c._not_expressible ?? [])] };
   const fails: string[] = [];
   const ok: string[] = [];
   let general = 0;
@@ -233,8 +286,20 @@ export function evaluateOne(profile: EProfile, scheme: BundleScheme, t: Tables, 
     }
   }
 
+  const confirm: string[] = [];
+  for (const req of c._requires || []) {
+    const who = reqLabel(req, t, lang);
+    const fld = req.field || req.key;
+    if (req.op === "never") { fails.push(fmt(tx.flag_only, { v: who })); continue; }
+    if (req.op === "confirm") { confirm.push(who); continue; }
+    const met = checkRequirement(req, profile, t);
+    if (met === null) { if (!v.missing.includes(fld)) v.missing.push(fld); }
+    else if (!met) fails.push(fmt(tx.flag_only, { v: who }));
+    else ok.push(fmt(tx.flag_ok, { v: who }));
+  }
+
   if (fails.length) { v.verdict = "no"; v.reasons = fails; }
-  else if (v.missing.length) { v.verdict = "maybe"; v.reasons = ok; }
+  else if (v.missing.length || confirm.length) { v.verdict = "maybe"; v.reasons = [...ok, ...confirm]; }
   else if (!ok.length) { v.verdict = "maybe"; v.reasons = [tx.no_rules]; }
   else if (general === ok.length && !humanCriteria(scheme)) { v.verdict = "maybe"; v.reasons = [...ok, tx.general_only]; }
   else v.reasons = ok;
@@ -256,15 +321,20 @@ export function evaluate(profile: EProfile, schemes: BundleScheme[], t: Tables, 
 export function moneyTotal(verdicts: EngineVerdict[], bySlug: Record<string, BundleScheme>) {
   const total = (kind: EVerdict) => {
     const seen = new Set<string>();
+    const pensions: Record<string, number> = {};   // one pension per group (a state widow pension includes IGNWPS)
     let amt = 0, n = 0;
     for (const v of verdicts) {
       if (v.verdict !== kind) continue;
       const s = bySlug[v.slug];
       const add = s && s.amount && (kind === "maybe" || v.reasons.length >= 2) ? s.amount : 0;
       const key = s ? s.name.toLowerCase() : v.slug;
-      if (add && !seen.has(key)) { seen.add(key); amt += add; n += 1; }
+      if (!add || seen.has(key)) continue;
+      seen.add(key);
+      if (s.pension_group) { pensions[s.pension_group] = Math.max(pensions[s.pension_group] || 0, add); continue; }
+      amt += add; n += 1;
     }
-    return [amt, n] as const;
+    const groups = Object.values(pensions);
+    return [amt + groups.reduce((a, b) => a + b, 0), n + groups.length] as const;
   };
   const [e, ne] = total("eligible");
   const [m, nm] = total("maybe");
