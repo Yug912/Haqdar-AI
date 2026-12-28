@@ -10,6 +10,8 @@ Extraction runs offline (python -m ingest.conflicts) and is stored as criteria._
 """
 from __future__ import annotations
 
+from backend.core.text import AbbrevSplitter
+
 import re
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -53,8 +55,8 @@ SAME_KIND = re.compile(rf"{_NOT}[^.;]{{0,60}}{_GET}[^.;]{{0,60}}(?:any )?(?:othe
                        r"same benefit under any other scheme|similar benefit from any other|"
                        r"इसी प्रकार की किसी अन्य योजना", re.I)
 
-_SENT = re.compile(r"(?<=[.;!?।])\s+|(?<=[a-z0-9)][.;])(?=[A-Z(])|\n+|\s+[•●▪]\s*|\s+-\s+(?=[A-Z])|"
-                   r"(?<=[a-z])(?=(?:Exclusions|Eligibility)\b)")
+_SENT = AbbrevSplitter(re.compile(r"(?<=[.;!?।])\s+|(?<=[a-z0-9)][.;])(?=[A-Z(])|\n+|\s+[•●▪]\s*|\s+-\s+(?=[A-Z])|"
+                                  r"(?<=[a-z])(?=(?:Exclusions|Eligibility)\b)"))
 _HEADER = re.compile(r"^[^|\n]{3,200}\|\s*(?:Exclusions|Eligibility|Eligibility Criteria)\s*:\s*(?:Exclusions\s*)?", re.I)
 
 

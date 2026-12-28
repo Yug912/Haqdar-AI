@@ -88,6 +88,12 @@ def apply_drafts(store: Store, path: str = DRAFTS) -> int:
         crit["_extracted_by"] = "manual-draft"
         if d.get("not_expressible"):
             crit["_not_expressible"] = d["not_expressible"]
+        # special conditions a person read in the official text (pregnant, a death in the family, labour card, ...)
+        # and the lines still to confirm; the rule engine reads these instead of guessing from the name
+        crit["_requires"] = list(d.get("requires") or [])
+        crit["_open"] = list(d.get("not_expressible") or [])
+        if d.get("count_money") is False:
+            crit["_no_money"] = True          # a loan, insurance, savings or one-time service: not "money you get"
         n += store.set_criteria(slug, crit)
     return n
 

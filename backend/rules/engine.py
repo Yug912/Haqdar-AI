@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
 from backend.core.states import normalise_state
+from backend.rules.special import education_rank, label as req_label, requirements
 
 ORDER = {"eligible": 0, "maybe": 1, "no": 2}
 
@@ -86,6 +87,8 @@ class Verdict:
     reasons: List[str] = field(default_factory=list)
     missing: List[str] = field(default_factory=list)
     also_check: List[str] = field(default_factory=list)   # official conditions the engine cannot check
+    # "Why this result": every condition checked, in order: {"field", "status": ok | fail | unknown, "text"}
+    checks: List[Dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -110,103 +113,183 @@ def _human_criteria(scheme: Dict[str, Any]) -> bool:
     return scheme.get("verification") == "verified" or c.get("_extracted_by") == "manual-draft"
 
 
+UNKNOWN = {"en": "not known yet: {v}", "hi": "अभी पता नहीं: {v}", "hinglish": "abhi pata nahi: {v}"}
+FIELD_NAMES = {
+    "en": {"labour_card": "registered with the labour board?", "family_death": "a death in the family?",
+           "marriage_planned": "a marriage coming up?", "pregnant": "pregnant?", "education": "education",
+           "children": "children", "girl_children": "daughters", "state": "state"},
+    "hi": {"labour_card": "श्रम बोर्ड में पंजीकरण?", "family_death": "परिवार में किसी की मृत्यु?",
+           "marriage_planned": "शादी होने वाली है?", "pregnant": "गर्भवती?", "education": "पढ़ाई",
+           "children": "बच्चे", "girl_children": "बेटियाँ", "state": "राज्य"},
+}
+
+
+def _check_requirement(req: Dict[str, Any], profile: Dict[str, Any]) -> Optional[bool]:
+    """True = met, False = not met, None = the profile doesn't say."""
+    op, fld = req["op"], req.get("field")
+    if op == "never":
+        return False
+    if op == "confirm":
+        return None
+    if op == "either":                      # met if any option is met; unknown if none is met but one is unknown
+        results = [_check_requirement(o, profile) for o in req.get("options") or []]
+        return True if True in results else (None if None in results else False)
+    val = profile.get(fld) if fld else None
+    if op == "any_of":
+        if fld == "state":
+            return None if not val else normalise_state(val) in {normalise_state(x) for x in req["values"]}
+        if fld != "occupation":
+            return None if not val else val in req["values"]
+        return None if not val else bool(_occupations(val) & set(req["values"]))
+    if op == "true":
+        return None if val is None else bool(val)
+    if op == "min":
+        if fld == "girl_children" and profile.get("gender") == "female" and profile.get("age") is not None \
+                and float(profile["age"]) < 18:
+            return True                      # the girl herself is the beneficiary
+        if val is None and fld == "children" and profile.get("girl_children"):
+            val = profile["girl_children"]
+        return None if val is None else float(val) >= float(req["value"])
+    if op == "min_level":
+        return None if not val else education_rank(val) >= education_rank(req["value"])
+    return None
+
+
 def evaluate_one(profile: Dict[str, Any], scheme: Dict[str, Any], lang: str = "en") -> Verdict:
     t = T.get(lang, T["en"])
     c = scheme.get("criteria") or {}
-    v = Verdict(scheme["id"], scheme["slug"], scheme["name"], "eligible",
-                also_check=list(c.get("_not_expressible") or []))
+    special = requirements(scheme)
+    v = Verdict(scheme["id"], scheme["slug"], scheme["name"], "eligible", also_check=list(special["open"]))
     fails: List[str] = []
     ok: List[str] = []
     general = 0   # matches on age / state only: true of most people, so not enough for "eligible"
+
+    def note(fld: str, status: str, text: str) -> None:
+        v.checks.append({"field": fld, "status": status, "text": text})
+
+    def fail(fld: str, text: str) -> None:
+        fails.append(text)
+        note(fld, "fail", text)
+
+    def good(fld: str, text: str) -> None:
+        ok.append(text)
+        note(fld, "ok", text)
+
+    def unknown(fld: str, text: str) -> None:
+        if fld not in v.missing:
+            v.missing.append(fld)
+        note(fld, "unknown", UNKNOWN.get(lang, UNKNOWN["en"]).format(v=text))
 
     # Both sides through the same alias map, so "J&K" vs "Jammu And Kashmir" can't silently turn into "no".
     states = [normalise_state(x) for x in (c.get("states") or ["ALL"])]
     if "ALL" not in states:
         p_state = normalise_state(profile.get("state"))
         if not p_state:
-            v.missing.append("state")
+            unknown("state", t["state_only"].format(v=", ".join(states)))
         elif p_state not in states:
-            fails.append(t["state_only"].format(v=", ".join(states)))
+            fail("state", t["state_only"].format(v=", ".join(states)))
         else:
-            ok.append(t["state_ok"].format(v=p_state))
+            good("state", t["state_ok"].format(v=p_state))
 
     for key in ("age", "annual_income", "land_acres"):
         rng = c.get(key)
         if not rng or (rng.get("min") is None and rng.get("max") is None):
             continue
         if profile.get(key) is None:
-            v.missing.append(key)
+            unknown(key, t[key])
             continue
         val = float(profile[key])
         lo, hi = rng.get("min"), rng.get("max")
         if lo is not None and val < lo:
-            fails.append(t["below_min"].format(label=t[key], v=_fmt(val), lim=_fmt(lo)))
+            fail(key, t["below_min"].format(label=t[key], v=_fmt(val), lim=_fmt(lo)))
         elif hi is not None and val > hi:
-            fails.append(t["above_max"].format(label=t[key], v=_fmt(val), lim=_fmt(hi)))
+            fail(key, t["above_max"].format(label=t[key], v=_fmt(val), lim=_fmt(hi)))
         else:
-            ok.append(t["within"].format(label=t[key], v=_fmt(val)))
+            good(key, t["within"].format(label=t[key], v=_fmt(val)))
             general += key == "age"
 
     gender = c.get("gender") or "any"
     if gender in ("male", "female"):
         if not profile.get("gender"):
-            v.missing.append("gender")
+            unknown("gender", t["gender_only"].format(v=t[gender]))
         elif profile["gender"] != gender:
-            fails.append(t["gender_only"].format(v=t[gender]))
+            fail("gender", t["gender_only"].format(v=t[gender]))
         else:
-            ok.append(t["gender_ok"].format(v=t[gender]))
+            good("gender", t["gender_ok"].format(v=t[gender]))
 
     allowed = c.get("occupation")
     if allowed:
         if not profile.get("occupation"):
-            v.missing.append("occupation")
+            unknown("occupation", t["one_of"].format(label=t["occupation"], v=" / ".join(allowed)))
         elif not (_occupations(profile["occupation"]) & set(allowed)):
-            fails.append(t["one_of"].format(label=t["occupation"], v=" / ".join(allowed)))
+            fail("occupation", t["one_of"].format(label=t["occupation"], v=" / ".join(allowed)))
         else:
-            ok.append(t["is"].format(label=t["occupation"], v=profile["occupation"]))
+            good("occupation", t["is"].format(label=t["occupation"], v=profile["occupation"]))
 
     cats = c.get("social_category")
     if cats:
         if not profile.get("social_category"):
-            v.missing.append("social_category")
+            unknown("social_category", t["one_of"].format(label=t["social_category"], v=" / ".join(cats)))
         elif profile["social_category"] not in cats:
-            fails.append(t["one_of"].format(label=t["social_category"], v=" / ".join(cats)))
+            fail("social_category", t["one_of"].format(label=t["social_category"], v=" / ".join(cats)))
         else:
-            ok.append(t["is"].format(label=t["social_category"], v=profile["social_category"]))
+            good("social_category", t["is"].format(label=t["social_category"], v=profile["social_category"]))
 
     marital = c.get("marital_status")
     if marital:
+        wanted = t["one_of"].format(label=t["marital_status"], v=" / ".join(t.get(m, m) for m in marital))
         if not profile.get("marital_status"):
-            v.missing.append("marital_status")
+            unknown("marital_status", wanted)
         else:
             have = {profile["marital_status"]} | MARITAL_IMPLIES.get(profile["marital_status"], set())
             if not have & set(marital):
-                fails.append(t["one_of"].format(label=t["marital_status"], v=" / ".join(t.get(m, m) for m in marital)))
+                fail("marital_status", wanted)
             else:
-                ok.append(t["is"].format(label=t["marital_status"], v=t.get(profile["marital_status"], profile["marital_status"])))
+                good("marital_status", t["is"].format(label=t["marital_status"],
+                                                      v=t.get(profile["marital_status"], profile["marital_status"])))
 
     area = c.get("residence")
     if area in ("rural", "urban"):
         if not profile.get("residence"):
-            v.missing.append("residence")
+            unknown("residence", t["flag_only"].format(v=t[area]))
         elif profile["residence"] != area:
-            fails.append(t["flag_only"].format(v=t[area]))
+            fail("residence", t["flag_only"].format(v=t[area]))
         else:
-            ok.append(t["is"].format(label=t["residence"], v=t[area]))
+            good("residence", t["is"].format(label=t["residence"], v=t[area]))
 
     for flag in ("disability", "bpl", "minority"):
         if c.get(flag) is True:
             if profile.get(flag) is None:
-                v.missing.append(flag)
+                unknown(flag, t["flag_only"].format(v=t[flag]))
             elif not profile[flag]:
-                fails.append(t["flag_only"].format(v=t[flag]))
+                fail(flag, t["flag_only"].format(v=t[flag]))
             else:
-                ok.append(t["flag_ok"].format(v=t[flag]))
+                good(flag, t["flag_ok"].format(v=t[flag]))
+
+    # special conditions read from the scheme's name and official condition lines (rules/special.py)
+    confirm: List[str] = []      # narrow groups the profile can't express: at best "maybe"
+    for req in special["requires"]:
+        who = req_label(req, lang)
+        met = _check_requirement(req, profile)
+        fld = req.get("field") or req["key"]
+        if req["op"] == "never":
+            fail(fld, t["flag_only"].format(v=who))
+        elif req["op"] == "confirm":
+            confirm.append(who)
+            note(fld, "unknown", who)
+        elif met is None:
+            unknown(fld, t["flag_only"].format(v=who))
+        elif not met:
+            fail(fld, t["flag_only"].format(v=who))
+        else:
+            good(fld, t["flag_ok"].format(v=who))
+    for text in v.also_check:
+        note("_text", "unknown", text)
 
     if fails:
         v.verdict, v.reasons = "no", fails
-    elif v.missing:
-        v.verdict, v.reasons = "maybe", ok
+    elif v.missing or confirm:
+        v.verdict, v.reasons = "maybe", ok + confirm
     elif not ok:
         v.verdict, v.reasons = "maybe", [t["no_rules"]]
     elif general == len(ok) and not _human_criteria(scheme):

@@ -43,6 +43,31 @@ EDGE = [
     {"slug": "edge-big", "name": "Big Income", "criteria": {"annual_income": {"max": 1234567.5}, "occupation": ["student"]}},
     {"slug": "edge-dup-a", "name": "Same Name", "criteria": {"gender": "female", "bpl": True}, "benefit_amount": 6000},
     {"slug": "edge-dup-b", "name": "same name", "criteria": {"gender": "female", "bpl": True}, "benefit_amount": 6000},
+    # special conditions (backend/rules/special.py), precomputed into the offline bundle
+    {"slug": "edge-postdoc", "name": "Indo-French Postdoctoral Research Programme for Women in Science",
+     "criteria": {"gender": "female", "_not_expressible": ["Must hold PhD"]}, "benefit_amount": 24000},
+    {"slug": "edge-tea", "name": "Social Security for Tea Plantation Workers in Assam",
+     "criteria": {"occupation": ["labourer"], "_not_expressible": ["employee of a plantation or tea factory in Assam"]}},
+    {"slug": "edge-ngo", "name": "Assistance to Voluntary Organizations Working for Welfare of OBCs",
+     "criteria": {"social_category": ["OBC"]}},
+    {"slug": "edge-death", "name": "National Family Benefit Scheme",
+     "criteria": {"bpl": True, "_not_expressible": ["support provided after the death of the only earner of the family"]},
+     "benefit_amount": 30000},
+    {"slug": "edge-kanya", "name": "Kanya Sumangala Yojana", "state": "Uttar Pradesh",
+     "criteria": {"states": ["Uttar Pradesh"], "annual_income": {"max": 300000}}, "benefit_amount": 25000},
+    {"slug": "edge-niche", "name": "Health Minister's Cancer Patient Fund", "criteria": {"bpl": True}},
+    {"slug": "edge-shramik", "name": "Shramik Kanya Vivah Sahayata Yojana", "state": "Uttar Pradesh",
+     "criteria": {"states": ["Uttar Pradesh"]}, "benefit_amount": 55000},
+    {"slug": "edge-maternity", "name": "Pradhan Mantri Matru Vandana Yojana", "criteria": {"gender": "female"},
+     "benefit_amount": 5000},
+    {"slug": "edge-ward", "name": "Scholarship for the Wards of Construction Workers", "criteria": {"annual_income": {"max": 200000}}},
+    {"slug": "edge-pension-a", "name": "Widow Pension - Uttar Pradesh", "state": "Uttar Pradesh",
+     "criteria": {"states": ["Uttar Pradesh"], "gender": "female", "marital_status": ["widowed"],
+                  "_not_expressible": ["permanent resident of Uttar Pradesh"]}, "benefit_amount": 12000,
+     "tags": {"benefitTypes": ["Cash"]}},
+    {"slug": "edge-pension-b", "name": "Indira Gandhi National Widow Pension Scheme",
+     "criteria": {"gender": "female", "marital_status": ["widowed"], "bpl": True}, "benefit_amount": 3600,
+     "tags": {"benefitTypes": ["Cash"]}},
 ]
 
 PROFILES = [
@@ -70,6 +95,13 @@ PROFILES = [
     {"state": "Uttar Pradesh", "age": 22, "gender": "male", "occupation": "street_vendor", "annual_income": 1234568},
     {"state": "Uttar Pradesh", "age": 44, "gender": "female", "disability": False, "minority": False, "bpl": True,
      "marital_status": "divorced", "social_category": "ST", "residence": "urban", "occupation": "artisan"},
+    {"state": "Uttar Pradesh", "age": 42, "gender": "female", "marital_status": "widowed", "bpl": True,
+     "occupation": "labourer", "girl_children": 2, "children": 2, "family_death": True, "labour_card": False,
+     "annual_income": 48000},
+    {"state": "Assam", "age": 38, "gender": "female", "occupation": "tea_worker", "pregnant": True,
+     "marriage_planned": True, "education": "secondary"},
+    {"state": "Delhi", "age": 34, "gender": "female", "occupation": "researcher", "education": "postgraduate",
+     "children": 1, "labour_card": True},
 ]
 
 

@@ -1,120 +1,132 @@
 {
- "_about": "Criteria drafted by reading each scheme's official eligibility text on myScheme (quoted in 'evidence'). Status stays 'auto' until a person checks them against the guideline PDF and imports the checklist (python -m ingest.verify import). 'not_expressible' lists rules the frozen criteria JSON cannot hold; the rule engine cannot check those, so answers must mention them.",
- "pm-kisan": {
+ "_about": "Criteria drafted by reading each scheme's official eligibility text on myScheme (quoted in 'evidence'). 'requires' = special conditions the criteria fields can't hold (pregnant, a death in the family, labour card, daughters, class 10 passed); 'not_expressible' = conditions shown to the user to confirm; 'count_money' = false for loans, insurance, savings, contributory pensions and one-time services, so they never enter 'money you get'. Verification stays 'auto' until a person approves each one (/admin review or python -m ingest.verify import).",
+ "wpup": {
+  "name": "Widow Pension - Uttar Pradesh",
+  "source_url": "https://www.myscheme.gov.in/schemes/wpup",
   "criteria": {
    "states": [
-    "ALL"
-   ],
-   "occupation": [
-    "farmer"
-   ]
-  },
-  "evidence": "All landholding farmers' families, which have cultivable land holding in their names are eligible.",
-  "not_expressible": [
-   "exclusions: institutional landholders, income-tax payers, government employees, pensioners >= Rs 10,000/month"
-  ]
- },
- "kcc": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "occupation": [
-    "farmer"
-   ]
-  },
-  "evidence": "Farmers - individual/joint borrowers who are owner cultivators; tenant farmers, oral lessees & share croppers; SHGs/JLGs of farmers."
- },
- "pmfby": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "occupation": [
-    "farmer"
-   ]
-  },
-  "evidence": "All farmers, including tenant farmers and sharecroppers growing notified crops in notified areas.",
-  "not_expressible": [
-   "notified crops in notified areas only",
-   "apply within the sowing-season window"
-  ]
- },
- "apy": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "age": {
-    "min": 18,
-    "max": 40
-   }
-  },
-  "evidence": "The minimum age of joining APY is 18 years and maximum is 40 years.",
-  "not_expressible": [
-   "not for current or past income-tax payers (from 1 Oct 2022)",
-   "needs a savings bank account"
-  ]
- },
- "pmjjby": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "age": {
-    "min": 18,
-    "max": 50
-   }
-  },
-  "evidence": "The age of the applicant must be between 18 to 50 Years. The applicant must hold an individual bank / post office account."
- },
- "pmsby": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "age": {
-    "min": 18,
-    "max": 70
-   }
-  },
-  "evidence": "Individual bank account holders of participating banks aged between 18 years (completed) and 70 years."
- },
- "pmuy": {
-  "criteria": {
-   "states": [
-    "ALL"
+    "Uttar Pradesh"
    ],
    "gender": "female",
+   "marital_status": [
+    "widowed"
+   ],
    "age": {
     "min": 18
    },
-   "bpl": true
+   "annual_income": {
+    "max": 200000
+   }
   },
-  "evidence": "An adult woman belonging to a poor household and not having an LPG connection in her household. Male member from a household cannot apply.",
+  "requires": [],
   "not_expressible": [
-   "the household must be poor (SECC 2011, SC/ST, PMAY, AAY or a 14-point declaration), not only BPL card holders",
-   "no LPG connection already in the household"
-  ]
+   "should not be receiving pension from any other scheme of the state or central government"
+  ],
+  "count_money": true,
+  "evidence": "The applicant should be a permanent resident of Uttar Pradesh state. The applicant's husband has died. The age of the applicant should not be less than 18 years. The annual income of the applicant and her family from all sources should not exceed ₹ 2,00,000/-."
  },
  "ignwps": {
+  "name": "Indira Gandhi National Widow Pension Scheme",
+  "source_url": "https://www.myscheme.gov.in/schemes/ignwps",
   "criteria": {
    "states": [
     "ALL"
    ],
    "gender": "female",
+   "marital_status": [
+    "widowed"
+   ],
    "age": {
     "min": 40,
     "max": 79
    },
    "bpl": true
   },
-  "evidence": "The applicant must be a widow in the age group of 40-79 years ... household living below the poverty line.",
+  "requires": [],
   "not_expressible": [
-   "must be a widow"
-  ]
+   "pension stops on remarriage or once the household moves above the poverty line"
+  ],
+  "count_money": true,
+  "evidence": "The eligibility criteria under Indira Gandhi National Widow Pension Scheme (IGNWPS) is:-. The applicant must be a widow in the age group of 40-79 years. The applicant should belong to a household living below the poverty line according to the criteria prescribed by the Govt. of India."
+ },
+ "nfbsup": {
+  "name": "National Family Benefit Scheme - Uttar Pradesh",
+  "source_url": "https://www.myscheme.gov.in/schemes/nfbsup",
+  "criteria": {
+   "states": [
+    "Uttar Pradesh"
+   ],
+   "bpl": true,
+   "age": {
+    "min": 18,
+    "max": 60
+   },
+   "annual_income": {
+    "max": 56450
+   }
+  },
+  "requires": [
+   {
+    "key": "family_death",
+    "field": "family_death",
+    "op": "true"
+   }
+  ],
+  "not_expressible": [
+   "family income limit is ₹46,080 in rural areas and ₹56,450 in urban areas",
+   "the person who died was the only earner of the family"
+  ],
+  "count_money": true,
+  "evidence": "Eligibility. To apply for the scheme one must be living under the poverty line. The applicant should not be aged less than 18 years or above 60 years. The family income of the applicant should not be more than Rs. 56, 450/- if the family is from the urban area and Rs. 46, 080/- if the family is from the rural area. Support will be provided to the family after the death of the only earner of the family."
+ },
+ "upoaps": {
+  "name": "Uttar Pradesh Old Age Pension Scheme",
+  "source_url": "https://www.myscheme.gov.in/schemes/upoaps",
+  "criteria": {
+   "states": [
+    "Uttar Pradesh"
+   ],
+   "age": {
+    "min": 60
+   },
+   "annual_income": {
+    "max": 56460
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "income limit is ₹46,080 in rural areas and ₹56,460 in urban areas (or below the poverty line)",
+   "not eligible if already receiving another pension"
+  ],
+  "count_money": true,
+  "evidence": "Eligibility. Age should be between 60 to 150. Applicant should be below poverty line or his/her annual income should be upto for Rural Areas Rs. 46,080/- and Urban Areas Rs. 56,460/-."
+ },
+ "dpyup": {
+  "name": "Divyang Pension Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/dpyup",
+  "criteria": {
+   "states": [
+    "Uttar Pradesh"
+   ],
+   "age": {
+    "min": 18
+   },
+   "disability": true,
+   "annual_income": {
+    "max": 56460
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "at least 40% disability",
+   "not receiving an old age, widow or similar pension"
+  ],
+  "count_money": true,
+  "evidence": "The age of the applicant should be 18 years or more. Applicant must be a permanent resident of Uttar Pradesh. Should have a minimum of 40 percent disability. The person getting pension/grant/assistance under the applicant's old age pension, widow pension, socialist pension or any other similar scheme and the person receiving free maintenance in government institutions/homes should not be eligible. The annual income of the applicant or his family is within the definition of the poverty line (curr"
  },
  "igndps": {
+  "name": "Indira Gandhi National Disability Pension Scheme",
+  "source_url": "https://www.myscheme.gov.in/schemes/igndps",
   "criteria": {
    "states": [
     "ALL"
@@ -126,84 +138,214 @@
    "disability": true,
    "bpl": true
   },
-  "evidence": "The age of the applicant should be 18 years and above ... disability should be more than 80% ... should belong to the Below Poverty Line. (National Social Assistance Programme sets the upper limit at 79.)",
+  "requires": [],
   "not_expressible": [
-   "disability must be above 80%"
-  ]
+   "disability of 80% or more"
+  ],
+  "count_money": true,
+  "evidence": "The eligibility criteria for a disabled person to avail of the benefits are as follows. The age of the applicant should be 18 years and above. The applicant should be a resident of India. The applicant should be a physically or mentally disabled person. The applicant’s disability should be more than 80%. Dwarfs are also eligible for this scheme. The applicant should belong to the Below Poverty Line."
  },
- "pmegp": {
+ "pmuy": {
+  "name": "Pradhan Mantri Ujjwala Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmuy",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "gender": "female",
+   "age": {
+    "min": 18
+   },
+   "bpl": true
+  },
+  "requires": [],
+  "not_expressible": [
+   "a poor household: SECC list, SC/ST, PMAY, AAY, forest dwellers, MBC, tea tribes, river islands, or the 14-point declaration",
+   "no LPG connection already in the household",
+   "without a BPL card: households on the SECC / category lists, or the 14-point declaration, can also apply"
+  ],
+  "count_money": true,
+  "evidence": "An adult woman belonging to a poor household and not having an LPG connection in her household will be eligible under UJJWALA 2.0. The beneficiaries should belong to any of the following categories: Eligible as per SECC 2011 list. Belongs to SC/ST households, be a beneficiary of Pradhan Mantri Awas Yojana (PMAY), Antyodaya Anna Yojana (AAY), Forest dwellers, Most Backward Classes (MBC), Tea and Ex-Tea Garden Tribes, People residing in river islands (Beneficiary will submit supporting document). "
+ },
+ "pmuy2": {
+  "name": "Pradhan Mantri Ujjwala Yojana 2.0",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmuy2",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "gender": "female",
+   "age": {
+    "min": 18
+   },
+   "bpl": true
+  },
+  "requires": [],
+  "not_expressible": [
+   "a poor household: SC/ST, PMAY-G, MBC, AAY, tea tribes, forest dwellers, islands, SECC, or the 14-point declaration",
+   "no other LPG connection in the same household",
+   "without a BPL card: households on the SECC / category lists, or the 14-point declaration, can also apply"
+  ],
+  "count_money": true,
+  "evidence": "Adult women belong to any of the following categories. SC Households. ST Households. Pradhan Mantri Awas Yojana (Gramin). Most Backward Classes. Antyodaya Anna Yojana (AAY). Tea and Ex-Tea Garden tribes. Forest Dwellers. People residing on Islands and River Islands. SECC Households (AHL TIN). Poor Household as per 14-point declaration. Applicant must have attained 18 years of age. There should not be any other LPG connections in the same household."
+ },
+ "nsap-ignoaps": {
+  "name": "NSAP - Indira Gandhi National Old Age Pension Scheme",
+  "source_url": "https://www.myscheme.gov.in/schemes/nsap-ignoaps",
   "criteria": {
    "states": [
     "ALL"
    ],
    "age": {
-    "min": 18
-   }
+    "min": 60
+   },
+   "bpl": true
   },
-  "evidence": "Any individual, above 18 years of age. There will be no income ceiling.",
-  "not_expressible": [
-   "VIII pass for projects above Rs 10 lakh (manufacturing) / Rs 5 lakh (service)",
-   "new projects only"
-  ]
+  "requires": [],
+  "not_expressible": [],
+  "count_money": true,
+  "evidence": "The applicant should be a citizen of India. The applicant should be living Below Poverty Line. The applicant should be at least 60 years of age."
  },
- "pmmy": {
+ "ignoapstn": {
+  "name": "Indira Gandhi National Old Age Pension Scheme -Tamil Nadu",
+  "source_url": "https://www.myscheme.gov.in/schemes/ignoapstn",
   "criteria": {
    "states": [
-    "ALL"
+    "Tamil Nadu"
    ],
-   "occupation": [
-    "entrepreneur",
-    "self_employed",
-    "street_vendor",
-    "artisan"
+   "age": {
+    "min": 60
+   },
+   "bpl": true
+  },
+  "requires": [],
+  "not_expressible": [
+   "the applicant should be destitute"
+  ],
+  "count_money": true,
+  "evidence": "The applicant should be destitute. The applicant's age should be 60 years and above. The applicant should belong to the \"Below Poverty Line\" category."
+ },
+ "mry": {
+  "name": "Mukhyamantri Rajshri Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/mry",
+  "criteria": {
+   "states": [
+    "Rajasthan"
+   ],
+   "gender": "female"
+  },
+  "requires": [
+   {
+    "key": "girl_children",
+    "field": "girl_children",
+    "op": "min",
+    "value": 1
+   }
+  ],
+  "not_expressible": [
+   "for a girl born on or after 1 June 2016 in a JSY-registered institution",
+   "at most two girls per family"
+  ],
+  "count_money": true,
+  "evidence": "The girl child must be a resident of Rajasthan. She must be born on or after June 1, 2016. The girl child must be born in a government or private medical institution registered with Janani Suraksha Yojana (JSY). Only two girl child will be eligible. Girl's parents must have an Aadhar Card and a Bhamashah Card."
+ },
+ "igmpy": {
+  "name": "Indira Gandhi Matritva Poshan Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/igmpy",
+  "criteria": {
+   "states": [
+    "Rajasthan"
+   ],
+   "gender": "female",
+   "marital_status": [
+    "married"
    ]
   },
-  "evidence": "Eligible borrowers: individuals, proprietary concerns, partnership firms, companies ... for non-farm income-generating micro enterprises.",
-  "not_expressible": [
-   "must not be a loan defaulter"
-  ]
- },
- "pm-svanidhi": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "occupation": [
-    "street_vendor"
-   ]
-  },
-  "evidence": "Street vendors in possession of Certificate of Vending / Identity Card issued by Urban Local Bodies, or with a Letter of Recommendation."
- },
- "sui": {
-  "criteria": {
-   "states": [
-    "ALL"
-   ],
-   "age": {
-    "min": 18
+  "requires": [
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
    }
-  },
-  "evidence": "Finance is provided for Greenfield Enterprises. If the applicant is a male, he must be from SC / ST category. The age of the applicant must be at least 18 years.",
+  ],
   "not_expressible": [
-   "men must be SC/ST (an either-or rule: women of any category, or SC/ST men)",
-   "greenfield enterprises only"
-  ]
+   "resident of Pratapgarh, Dungarpur, Banswara, Udaipur or Baran district",
+   "for the second child",
+   "not a regular government / PSU employee"
+  ],
+  "count_money": true,
+  "evidence": "The applicant should be a married woman. The applicant should be a permanent resident of one of the five tribal districts of Rajasthan: Pratapgarh, Dungarpur, Banswara, Udaipur, or Baran. Woman will be eligible if they meet either of the following conditions: She become pregnant with her second child on or after 1st November 2020. She has registered her first antenatal check-up (ANC) for the second child after 1st November 2020. Pregnant or lactating woman working as Anganwadi worker, Anganwadi "
  },
- "mgnrega": {
+ "jsy1": {
+  "name": "Janani Suraksha Yojana (JSY)",
+  "source_url": "https://www.myscheme.gov.in/schemes/jsy1",
   "criteria": {
    "states": [
     "ALL"
    ],
-   "age": {
-    "min": 18
-   }
+   "gender": "female"
   },
-  "evidence": "The applicant must be at least 18 years of age. The applicant must be residing in a Rural Area.",
+  "requires": [
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
+   }
+  ],
   "not_expressible": [
-   "rural residence"
-  ]
+   "delivery in a government or accredited private health facility",
+   "in high-performing states: BPL, SC or ST women only"
+  ],
+  "count_money": true,
+  "evidence": "> For Institutional Delivery (General). The applicant must deliver in a government health centre, such as a Sub-centre (specifically approved for institutional delivery by the state), Primary Health Centre, Community Health Centre, First Referral Unit, or the general wards of District and State Hospitals. The applicant may deliver in an accredited private health institution. > Eligibility Specific to Low Performing States (LPS). The applicant must be a pregnant woman. The applicant does not need"
+ },
+ "pmsma": {
+  "name": "Pradhan Mantri Surakshit Matritva Abhiyan",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmsma",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "gender": "female"
+  },
+  "requires": [
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
+   }
+  ],
+  "not_expressible": [
+   "in the 2nd or 3rd trimester; check-ups on the 9th of every month"
+  ],
+  "count_money": false,
+  "evidence": "The applicant must be a pregnant woman in her 2nd or 3rd trimester of pregnancy. The applicant must be an Indian citizen residing in India. The applicant must be willing to visit designated government health facilities on the 9th of every month. Trimester Specific Criteria: The applicant must have completed the first trimester of pregnancy (beyond 12 weeks of gestation). The applicant must be in 2nd trimester (13-28 weeks) or 3rd trimester (29-40 weeks) of pregnancy. Special Categories: The appl"
+ },
+ "suman": {
+  "name": "Surakshit Matritva Aashwasan Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/suman",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "gender": "female"
+  },
+  "requires": [
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
+   }
+  ],
+  "not_expressible": [
+   "free delivery and care at public health facilities, up to 6 months after delivery"
+  ],
+  "count_money": false,
+  "evidence": "All pregnant women and newborns are eligible to avail of the benefits under the PM SUMAN Yojana. Following are the general requirements -. Pregnant women from all categories, including APL and BPL, are eligible to get the benefits. Newborns aged 0 to 6 months old will be able to avail the benefits of this scheme. After delivery, lactating mothers up to 6 months from delivery are also eligible for this scheme."
  },
  "pmmvy": {
+  "name": "Pradhan Mantri Matru Vandana Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmmvy",
   "criteria": {
    "states": [
     "ALL"
@@ -213,13 +355,399 @@
     "min": 19
    }
   },
-  "evidence": "The applicant should be of at least 19 years old and a pregnant women ... only for the first live birth.",
+  "requires": [
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
+   }
+  ],
   "not_expressible": [
-   "must be pregnant or a new mother",
-   "first live birth (second only if the baby is a girl)"
-  ]
+   "for the first live birth (second child too if it is a girl)",
+   "from a disadvantaged section: SC/ST, disabled, BPL card, PMJAY, e-Shram, PM-Kisan, MGNREGA job card or family income under ₹8 lakh",
+   "not a regular government / PSU employee"
+  ],
+  "count_money": true,
+  "evidence": "The applicant should be of at least 19 years old and a pregnant women. The applicant should be employed and experiencing wage-loss due to the pregnancy. The scheme is applicable only for the first live birth. Eligible beneficiary can apply for the benefit under PMMVY scheme within 270 days from the child birth. If a beneficiary delivers twins/ triplets/ quadruplets in her second pregnancy, with one or more children being girl, she will receive incentive for second girl child as per the PMMVY 2.0"
+ },
+ "pmsscstb": {
+  "name": "Post-Matric Scholarship for Scheduled Castes (SC) and Scheduled Tribes (ST) Students-Bihar",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmsscstb",
+  "criteria": {
+   "states": [
+    "Bihar"
+   ],
+   "social_category": [
+    "SC",
+    "ST"
+   ],
+   "occupation": [
+    "student"
+   ],
+   "annual_income": {
+    "max": 300000
+   }
+  },
+  "requires": [
+   {
+    "key": "education",
+    "field": "education",
+    "op": "min_level",
+    "value": "secondary"
+   }
+  ],
+  "not_expressible": [
+   "studying after passing class 10 (matric)"
+  ],
+  "count_money": false,
+  "evidence": "The applicant should be a permanent resident of Bihar state. The caste of the applicant should be included in the list of Scheduled Castes (SC) and Scheduled Tribes (ST) issued by the state government. The applicant should be studying in higher classes after passing the Matriculation/Entry Examination. The family’s annual income must not exceed ₹3,00,000/-."
+ },
+ "pmssb": {
+  "name": "Post-Matric Scholarship Scheme-Bihar",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmssb",
+  "criteria": {
+   "states": [
+    "Bihar"
+   ],
+   "social_category": [
+    "OBC"
+   ],
+   "occupation": [
+    "student"
+   ],
+   "annual_income": {
+    "max": 300000
+   }
+  },
+  "requires": [
+   {
+    "key": "education",
+    "field": "education",
+    "op": "min_level",
+    "value": "secondary"
+   }
+  ],
+  "not_expressible": [
+   "Backward or Extremely Backward Class; EBC income limit ₹2,50,000",
+   "studying after passing class 10"
+  ],
+  "count_money": false,
+  "evidence": "The applicant should be a permanent resident of Bihar state. The caste of the applicant should be included in the list of Backward Class and Extremely Backward Class issued by the state government. The applicant should be studying in higher classes after passing the Matriculation/Entry Examination. The family’s annual income must not exceed the below-mentioned limit: Extremely Backward Classes (EBC): ₹2,50,000/-. Other Backward Classes (OBC): ₹3,00,000/-. The scholarship will be awarded to only "
+ },
+ "nmmss": {
+  "name": "National Means-cum-Merit Scholarship Scheme",
+  "source_url": "https://www.myscheme.gov.in/schemes/nmmss",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "occupation": [
+    "student"
+   ],
+   "age": {
+    "min": 12,
+    "max": 18
+   },
+   "annual_income": {
+    "max": 350000
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "class 9 to 12 in a government, aided or local-body school",
+   "55% in class 7 and the state's class 8 test"
+  ],
+  "count_money": true,
+  "evidence": "> For Fresh Applications: The applicant must be a student. Students whose parental income from all sources is not more than ₹3,50,000/- per annum are eligible to avail the scholarship. The students must have minimum of 55 % marks or equivalent grade in Class VII examination for appearing in selection test for award of scholarship (relaxable by 5% for SC/ST students). The students should be studying as regular student in a Government, Government-aided and local body school. Note: There is reserva"
+ },
+ "pm-sym": {
+  "name": "Pradhan Mantri Shram Yogi Maan-dhan",
+  "source_url": "https://www.myscheme.gov.in/schemes/pm-sym",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18,
+    "max": 40
+   },
+   "annual_income": {
+    "max": 180000
+   },
+   "occupation": [
+    "labourer",
+    "construction_worker",
+    "street_vendor",
+    "artisan",
+    "weaver",
+    "self_employed",
+    "safai_karamchari",
+    "fisherman",
+    "farmer",
+    "dairy_farmer",
+    "health_worker"
+   ]
+  },
+  "requires": [],
+  "not_expressible": [
+   "not a member of EPF, NPS or ESIC; not an income-tax payer",
+   "a contributory pension of ₹3,000 a month from age 60"
+  ],
+  "count_money": false,
+  "evidence": "The applicant must be an unorganized worker, construction workers, domestic workers, cobbler etc. The applicant must have an entry age between 18 and 40 years. The applicant must have a monthly income of ₹15,000/- or less. The applicant must possess a Savings Bank Account or Jan Dhan account number with an Indian Financial System Code."
+ },
+ "mafcw": {
+  "name": "Maternity Assistance for the Construction Workers",
+  "source_url": "https://www.myscheme.gov.in/schemes/mafcw",
+  "criteria": {
+   "states": [
+    "Delhi"
+   ],
+   "gender": "female",
+   "age": {
+    "min": 18,
+    "max": 60
+   }
+  },
+  "requires": [
+   {
+    "key": "labour_card",
+    "field": "labour_card",
+    "op": "true"
+   },
+   {
+    "key": "pregnant",
+    "field": "pregnant",
+    "op": "true"
+   }
+  ],
+  "not_expressible": [
+   "registered with the Delhi construction workers' board (or wife of a registered member)",
+   "for the first 2 children"
+  ],
+  "count_money": true,
+  "evidence": "> For Registration. The applicant should be a resident of Delhi. The applicant should be a Building/Construction Worker. The applicant should be between 18 and 60 years. The applicant should have served the Board for at least 90 days in a given year. > For Application. Registered women member Under the Delhi Building and Other Construction Workers Welfare Board . Or,. Wives of registered male members Under the Delhi Building and Other Construction Workers Welfare Board. The applicant shall be el"
+ },
+ "edftcw": {
+  "name": "Education Assistance for the Construction Workers",
+  "source_url": "https://www.myscheme.gov.in/schemes/edftcw",
+  "criteria": {
+   "states": [
+    "Delhi"
+   ]
+  },
+  "requires": [
+   {
+    "key": "labour_card",
+    "field": "labour_card",
+    "op": "true"
+   },
+   {
+    "key": "children",
+    "field": "children",
+    "op": "min",
+    "value": 1
+   }
+  ],
+  "not_expressible": [
+   "a child of a registered construction worker, studying from class 1 to graduation / ITI / professional courses"
+  ],
+  "count_money": false,
+  "evidence": "> For Registration. The applicant should be a resident of Delhi. The applicant should be a Building/Construction Worker. The applicant should be between 18 and 60 years. The applicant should have served the Board for at least 90 days in a given year. > For Application. The applicant should be a children of the construction worker. The applicant should be studying in any of the following classes: Class 1 to 8/ Class 9 to 10/ Class 11 to 12/ Graduation level/ ITI Course/ L.LB. Course/ Polytechnic "
+ },
+ "dak": {
+  "name": "Delhi Arogya Kosh",
+  "source_url": "https://www.myscheme.gov.in/schemes/dak",
+  "criteria": {
+   "states": [
+    "Delhi"
+   ],
+   "annual_income": {
+    "max": 300000
+   }
+  },
+  "requires": [
+   {
+    "key": "group",
+    "op": "confirm",
+    "values": [
+     "patients needing treatment"
+    ]
+   }
+  ],
+  "not_expressible": [
+   "resident of Delhi for the last 3 years",
+   "treatment in a government hospital"
+  ],
+  "count_money": false,
+  "evidence": "Patients with annual family income up to ₹3,00,000/- are eligible. The patient should be a bonafide resident of Delhi for the last 3 years ( prior to the date of submission of the application). The patient requiring treatment for any illness/ treatment/ intervention in a Government Hospital run by Delhi Govt. /Central Govt. /AIIMS /Autonomous Institutes of the State Govt. /Local Bodies."
+ },
+ "pm-gkay": {
+  "name": "Pradhan Mantri Garib Kalyan Anna Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pm-gkay",
+  "criteria": {
+   "states": [
+    "ALL"
+   ]
+  },
+  "requires": [
+   {
+    "key": "ration",
+    "field": "ration_card",
+    "op": "any_of",
+    "values": [
+     "AAY",
+     "PHH"
+    ]
+   }
+  ],
+  "not_expressible": [
+   "free food grain for Antyodaya (AAY) and priority household (PHH) ration cards"
+  ],
+  "count_money": false,
+  "evidence": "Families belonging to Antyodaya Anna Yojana (AAY) and Priority Households (PHH) categories will be eligible for the scheme.1. PHH are to be identified by State Governments/Union Territory Administrations as per criteria evolved by them. AAY families are to be identified by States/UTs as per the criteria prescribed by the Central Government:1. Households headed by widows or terminally ill persons or disabled persons or persons aged 60 years or more with no assured means of subsistence or societal"
+ },
+ "pmay-g": {
+  "name": "Pradhan Mantri Awaas Yojana - Gramin",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmay-g",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "residence": "rural"
+  },
+  "requires": [],
+  "not_expressible": [
+   "houseless or living in a kutcha house (zero to two rooms), as per SECC",
+   "excluded: pucca house, motor vehicles and the other official exclusions"
+  ],
+  "count_money": false,
+  "evidence": "The universe of eligible beneficiaries under PMAY-G will include all the houseless households living in zero, one, or two-room houses with kutcha walls and kutcha roofs (as per SECC data, and subject to the exclusion process). > Criteria for Automatic/Compulsory Inclusion -. Households without shelter. Destitute/ living on alms. Manual scavengers. Primitive Tribal Groups. Legally released bonded laborer. > Prioritisation within the Universe. i. There will be multilayered prioritization within th"
+ },
+ "pmay-u": {
+  "name": "Pradhan Mantri Awas Yojana - Urban",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmay-u",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "residence": "urban",
+   "annual_income": {
+    "max": 1800000
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "no pucca house anywhere in India",
+   "not availed any other central housing scheme"
+  ],
+  "count_money": false,
+  "evidence": "The family identifies as one of the following -. a) Economically Weaker Section (EWS): households with annual income up to ₹ 3,00,000. b) Low Income Group (LIG): households with annual income between ₹ 3,00,001 and ₹ 6,00,000. c) Middle Income Group-1 (MIG-1): households with annual income between ₹ 6,00,001 and ₹ 12,00,000. d) Middle Income Group-2 (MIG-2): households with annual income between ₹ 12,00,001 and ₹ 18,00,000. The applicant or his/her family members must not be owning a pucca house"
+ },
+ "ssy": {
+  "name": "Sukanya Samriddhi Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/ssy",
+  "criteria": {
+   "states": [
+    "ALL"
+   ]
+  },
+  "requires": [
+   {
+    "key": "girl_children",
+    "field": "girl_children",
+    "op": "min",
+    "value": 1
+   }
+  ],
+  "not_expressible": [
+   "a savings account for a girl under 10 (₹250 to ₹1.5 lakh a year)"
+  ],
+  "count_money": false,
+  "evidence": ""
+ },
+ "pmv": {
+  "name": "PM Vishwakarma",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmv",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "occupation": [
+    "artisan",
+    "weaver"
+   ],
+   "age": {
+    "min": 18
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "one of the 18 traditional trades",
+   "no PMEGP / PM SVANidhi / Mudra loan in the last 5 years",
+   "not in government service; one member per family"
+  ],
+  "count_money": false,
+  "evidence": "The applicant should be an artisan or craftsperson working with hands and tools. The applicant should be engaged in an unorganized sector on a self-employment basis. The applicant should be engaged in one of the 18 family-based traditional trades mentioned in the scheme. On the date of registration for the scheme, the minimum age of the applicant should be 18 years. The applicant should be engaged in the concerned trade on the date of registration. The applicant should not have availed loans und"
+ },
+ "pmsgmb": {
+  "name": "PM – Surya Ghar: Muft Bijli Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmsgmb",
+  "criteria": {
+   "states": [
+    "ALL"
+   ]
+  },
+  "requires": [],
+  "not_expressible": [
+   "owns a house with a roof suitable for solar panels and a valid electricity connection",
+   "no earlier solar subsidy"
+  ],
+  "count_money": false,
+  "evidence": "The household must be an Indian citizen. The household must own a house with a roof that is suitable for installing solar panels. The household must have a valid electricity connection. The household must not have availed any other subsidy for solar panels."
+ },
+ "day-nrlm": {
+  "name": "Deendayal Antyodaya Yojana - National Rural Livelihoods Mission",
+  "source_url": "https://www.myscheme.gov.in/schemes/day-nrlm",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "residence": "rural",
+   "gender": "female"
+  },
+  "requires": [],
+  "not_expressible": [
+   "a member of an active Self Help Group"
+  ],
+  "count_money": false,
+  "evidence": "SHGs should be in active existence at least for the last 6 months as per the books of account of SHGs and not from the date of opening of the S/B account. SHGs should be practicing ‘Panchasutras’ i.e., Regular meetings; Regular savings; Regular inter-loaning; Timely repayment; and Up-to-date books of accounts. Qualified as per grading norms fixed by NABARD. As and when the federations of the SHGs come to existence, the grading exercise may be done by the Federations to support the banks. The exi"
+ },
+ "cm-kamal": {
+  "name": "Chief Minister Karmashil Atmanirbhar Mahila Labh Yojana (CM KAMAL Yojana)",
+  "source_url": "https://www.myscheme.gov.in/schemes/cm-kamal",
+  "criteria": {
+   "states": [
+    "Uttar Pradesh"
+   ],
+   "gender": "female",
+   "age": {
+    "min": 18,
+    "max": 60
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "name on the UP electoral roll (or Form-6 applied)",
+   "one woman per family",
+   "no income-tax payer or government employee in the family"
+  ],
+  "count_money": true,
+  "evidence": "The applicant must be a woman. The applicant must be residing in Uttar Pradesh. The applicant's name must be registered in the Uttar Pradesh Legislative Assembly electoral roll, or she must have applied for inclusion via Form-6. The applicant must be between 18 and 60 years of age as of 01.01.2027. The applicant must hold an Aadhaar-linked and Direct Benefit Transfer active bank account in her own name. Only one woman per family is eligible to receive benefits under the scheme."
  },
  "ksy": {
+  "name": "Kanya Sumangala Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/ksy",
   "criteria": {
    "states": [
     "Uttar Pradesh"
@@ -228,27 +756,139 @@
     "max": 300000
    }
   },
-  "evidence": "The beneficiary's family should be a resident of Uttar Pradesh ... maximum annual family income ... ₹3,00,000.",
+  "requires": [
+   {
+    "key": "girl_children",
+    "field": "girl_children",
+    "op": "min",
+    "value": 1
+   }
+  ],
   "not_expressible": [
-   "for girl children; at most two children in the family"
-  ]
+   "at most two children in the family"
+  ],
+  "count_money": true,
+  "evidence": "The beneficiary's family should be a resident of Uttar Pradesh and have a permanent residence certificate, in which Ration Card / Aadhaar Card / Voter ID Card / Electricity / Telephone bill will be valid. The maximum annual family income of the beneficiary should be ₹3,00,000/-. Maximum of two girls in a family will be able to get the benefit of the scheme. There should be a maximum of two children in the family. If a woman has twins from the second delivery, the benefit will also be admissible "
  },
- "pmay-u": {
+ "pm-kisan": {
+  "name": "Pradhan Mantri Kisan Samman Nidhi",
+  "source_url": "https://www.myscheme.gov.in/schemes/pm-kisan",
   "criteria": {
    "states": [
     "ALL"
    ],
-   "annual_income": {
-    "max": 1800000
+   "occupation": [
+    "farmer"
+   ],
+   "land_acres": {
+    "min": 0.01
    }
   },
-  "evidence": "EWS up to ₹3,00,000 ... MIG-2 between ₹12,00,001 and ₹18,00,000. Must not own a pucca house anywhere in the country.",
+  "requires": [],
   "not_expressible": [
-   "no pucca house owned by the family",
-   "town must be covered under the scheme"
-  ]
+   "land in the farmer family's own name",
+   "excluded: income-tax payers, government employees, constitutional post holders, professionals"
+  ],
+  "count_money": true,
+  "evidence": "All landholding farmers' families, which have cultivable land holding in their names are eligible to get benefit under the scheme."
+ },
+ "kcc": {
+  "name": "Kisan Credit Card",
+  "source_url": "https://www.myscheme.gov.in/schemes/kcc",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "occupation": [
+    "farmer",
+    "fisherman",
+    "dairy_farmer"
+   ]
+  },
+  "requires": [],
+  "not_expressible": [],
+  "count_money": false,
+  "evidence": "Eligibility. Farmers - individual/joint borrowers who are owner cultivators;. Tenant farmers, oral lessees & share croppers;. Self Help Groups (SHGs) or Joint Liability Groups (JLGs) of farmers including tenant farmers, share croppers etc."
+ },
+ "pmfby": {
+  "name": "Pradhan Mantri Fasal Bima Yojna (PMFBY)",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmfby",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "occupation": [
+    "farmer"
+   ]
+  },
+  "requires": [],
+  "not_expressible": [
+   "growing notified crops in notified areas; apply within the sowing window"
+  ],
+  "count_money": false,
+  "evidence": "All farmers, including tenant farmers and sharecroppers growing notified crops in notified areas. Farmers must have an insurable interest in the insured crops. Farmers must possess a valid and authenticated land ownership certificate or a valid land tenure agreement. The farmer must be a cultivator or sharecropper on the insured land. The farmer must apply for insurance coverage within the prescribed time frame, usually within 2 weeks of the start of the sowing season. Farmers must not have rece"
+ },
+ "apy": {
+  "name": "Atal Pension Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/apy",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18,
+    "max": 40
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "not an income-tax payer (from 1 Oct 2022)",
+   "a contributory pension from age 60"
+  ],
+  "count_money": false,
+  "evidence": "Age of joining and contribution period: The minimum age of joining APY is 18 years and maximum is 40 years. The age of exit and start of pension is 60 years. Subscriber contribution to APY shall be made through the facility of ‘auto-debit’ of the prescribed contribution amount from the savings bank account of the subscriber on monthly, quarterly or half-yearly basis. The subscribers are required to contribute the prescribed contribution amount from the age of joining APY till the age of 60 years"
+ },
+ "pmjjby": {
+  "name": "Pradhan Mantri Jeevan Jyoti Bima Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmjjby",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18,
+    "max": 50
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "₹436 a year premium for ₹2 lakh life cover"
+  ],
+  "count_money": false,
+  "evidence": "The age of the applicant must be between 18 to 50 Years. The applicant must hold an individual bank / post office account."
+ },
+ "pmsby": {
+  "name": "Pradhan Mantri Suraksha Bima Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmsby",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18,
+    "max": 70
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "₹20 a year premium for ₹2 lakh accident cover"
+  ],
+  "count_money": false,
+  "evidence": "Individual bank account holders of participating banks aged between 18 years (completed) and 70 years (age nearer birthday) who give their consent to join / enable auto-debit, will be enrolled into the scheme."
  },
  "pmjdy": {
+  "name": "Pradhan Mantri Jan Dhan Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmjdy",
   "criteria": {
    "states": [
     "ALL"
@@ -257,6 +897,122 @@
     "min": 10
    }
   },
-  "evidence": "The applicant should be an Indian National. If minors above ten years apply, they will require support from their legal guardians."
+  "requires": [],
+  "not_expressible": [],
+  "count_money": false,
+  "evidence": "The applicant should be an Indian National. If minors above ten years apply, they will require support from their legal guardians for administering their PMJDY account."
+ },
+ "mgnrega": {
+  "name": "Mahatma Gandhi National Rural Employment Guarantee Act",
+  "source_url": "https://www.myscheme.gov.in/schemes/mgnrega",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18
+   },
+   "residence": "rural"
+  },
+  "requires": [],
+  "not_expressible": [],
+  "count_money": false,
+  "evidence": "The applicant must be at least 18 years of age. The applicant must be residing in a Rural Area."
+ },
+ "pm-svanidhi": {
+  "name": "PM Street Vendor’s AtmaNirbhar Nidhi (PM SVANidhi)",
+  "source_url": "https://www.myscheme.gov.in/schemes/pm-svanidhi",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "occupation": [
+    "street_vendor"
+   ]
+  },
+  "requires": [],
+  "not_expressible": [
+   "a vending certificate / ID or a letter of recommendation from the urban local body"
+  ],
+  "count_money": false,
+  "evidence": "Street vendors in possession of Certificate of Vending / Identity Card issued by Urban Local Bodies (ULBs). The vendors, who have been identified in the survey but have not been issued Certificate of Vending / Identity Card. Street Vendors left out of the ULB-led identification survey or who have started vending after completion of the survey and have been issued a Letter of Recommendation (LoR) to that effect by the ULB / Town Vending Committee (TVC). The vendors of surrounding development/ per"
+ },
+ "pmegp": {
+  "name": "Prime Minister's Employment Generation Programme",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmegp",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "a new enterprise; class 8 pass for projects above ₹10 lakh (manufacturing) / ₹5 lakh (service)"
+  ],
+  "count_money": false,
+  "evidence": "> For PMEGP new enterprises (Units). Any individual, above 18 years of age. There will be no income ceiling for assistance in setting up projects under PMEGP. For setting up of project costing above Rs.10 lakh in the Manufacturing sector and above ₹ 5,00,000 in the Business /Service sector, the beneficiaries should possess at least VIII standard pass educational qualification. Assistance under the scheme is available only for new projects sanctioned specifically under the PMEGP. Existing Units ("
+ },
+ "pmmy": {
+  "name": "Pradhan Mantri Mudra Yojana",
+  "source_url": "https://www.myscheme.gov.in/schemes/pmmy",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18
+   }
+  },
+  "requires": [],
+  "not_expressible": [
+   "not a defaulter to any bank"
+  ],
+  "count_money": false,
+  "evidence": "Eligible borrowers: Individuals. Proprietary concern. Partnership Firm. Private Ltd. Company. Public Company. Any other legal forms. Note 01:The applicant should not be a defaulter to any bank or financial institution and should have a satisfactory credit track record. Note 02: The individual borrowers may be required to possess the necessary skills/experience/ knowledge to undertake the proposed activity. Note 03: The need for educational qualification, if any, is assessed based on the nature o"
+ },
+ "sui": {
+  "name": "Stand-Up India",
+  "source_url": "https://www.myscheme.gov.in/schemes/sui",
+  "criteria": {
+   "states": [
+    "ALL"
+   ],
+   "age": {
+    "min": 18
+   }
+  },
+  "requires": [
+   {
+    "key": "women_or_scst",
+    "op": "either",
+    "options": [
+     {
+      "key": "gender",
+      "field": "gender",
+      "op": "any_of",
+      "values": [
+       "female"
+      ]
+     },
+     {
+      "key": "category",
+      "field": "social_category",
+      "op": "any_of",
+      "values": [
+       "SC",
+       "ST"
+      ]
+     }
+    ]
+   }
+  ],
+  "not_expressible": [
+   "a new (greenfield) enterprise; not a bank defaulter"
+  ],
+  "count_money": false,
+  "evidence": "Finance is provided for Greenfield Enterprises. If the applicant is a male, he must be from SC / ST category. The age of the applicant must be at least 18 years. The applicant must not be in default to any bank/financial institution."
  }
 }

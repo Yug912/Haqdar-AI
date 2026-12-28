@@ -12,13 +12,16 @@ from backend.core.states import STATES, find_state, normalise_state
 from backend.providers.llm import LLM, get_fast_llm
 
 PROFILE_FIELDS = ["state", "age", "gender", "occupation", "annual_income", "land_acres",
-                  "social_category", "disability", "bpl", "marital_status", "residence", "minority"]
+                  "social_category", "disability", "bpl", "marital_status", "residence", "minority",
+                  "education", "pregnant", "children", "girl_children", "ration_card", "ex_serviceman",
+                  "labour_card", "family_death", "marriage_planned"]
 
 OCCUPATIONS = {
     "farmer": ["farmer", "kisan", "kisaan", "kheti", "किसान", "खेती"],
     "student": ["student", "studying", "padhai", "college", "छात्र", "छात्रा", "पढ़ाई", "vidyarthi"],
     "street_vendor": ["street vendor", "rehri", "thela", "ठेला", "रेहड़ी", "vendor"],
-    "labourer": ["labour", "labor", "mazdoor", "majdoor", "मजदूर", "worker"],
+    "labourer": ["labour", "labor", "mazdoor", "majdoor", "mazduri", "majduri", "मजदूर", "मज़दूर", "मजदूरी", "मज़दूरी",
+                 "worker"],
     "unemployed": ["unemployed", "berozgar", "बेरोजगार", "no job", "naukri nahi"],
     "artisan": ["artisan", "weaver", "carpenter", "karigar", "कारीगर", "बुनकर"],
     "entrepreneur": ["business", "entrepreneur", "startup", "dukan", "दुकान", "vyapar", "व्यापार"],
@@ -33,9 +36,11 @@ OCCUPATIONS = {
     "teacher": ["teacher", "shikshak", "शिक्षक", "lecturer", "professor"],
     "health_worker": ["asha worker", "anganwadi", "आशा", "आंगनवाड़ी", "health worker", "nurse"],
     "lawyer": ["lawyer", "advocate", "vakil", "वकील"],
+    "researcher": ["researcher", "scientist", "phd scholar", "research scholar", "postdoc", "वैज्ञानिक", "शोधकर्ता"],
+    "tea_worker": ["tea garden", "tea estate", "tea plantation", "chai bagan", "chai bagaan", "चाय बागान"],
     "salaried": ["salaried", "naukri", "नौकरी", "job in", "employee", "private job"],
 }
-OCCUPATION_ORDER = ["construction_worker", "safai_karamchari", "street_vendor", "fisherman", "dairy_farmer",
+OCCUPATION_ORDER = ["tea_worker", "researcher", "construction_worker", "safai_karamchari", "street_vendor", "fisherman", "dairy_farmer",
                     "ex_serviceman", "health_worker", "journalist", "lawyer", "teacher", "sportsperson", "artist",
                     "farmer", "student", "artisan", "entrepreneur", "unemployed", "salaried", "labourer"]  # specific before generic ("worker")
 
@@ -132,11 +137,62 @@ def _rules_extract(text: str, state_hint: Optional[str] = None) -> Dict[str, Any
     if re.search(r"\b(muslim|christian|sikh|buddhist|jain|parsi|minority|alpsankhyak)\b|मुस्लिम|ईसाई|सिख|बौद्ध|जैन|पारसी|अल्पसंख्यक", low):
         out["minority"] = True
 
+    _extract_family(t, low, out)
+
     if re.search(r"disab|divyang|handicap|विकलांग|दिव्यांग", low):
         out["disability"] = True
     if re.search(r"\bbpl\b|below poverty|गरीबी रेखा|बीपीएल", low):
         out["bpl"] = not re.search(r"(no|nahi|nahin|नहीं|not)\s+(have\s+)?(a\s+)?(bpl|बीपीएल)|(bpl|बीपीएल)\s*(card)?\s*(nahi|नहीं|no)", low)
     return out
+
+
+_COUNT_WORDS = {"one": 1, "ek": 1, "एक": 1, "two": 2, "do": 2, "दो": 2, "three": 3, "teen": 3, "तीन": 3,
+                "four": 4, "char": 4, "chaar": 4, "चार": 4, "five": 5, "paanch": 5, "पांच": 5, "पाँच": 5}
+_NUM = r"(\d{1,2}|one|two|three|four|five|ek|do|teen|char|chaar|paanch|एक|दो|तीन|चार|पांच|पाँच)"
+EDUCATION_WORDS = [
+    ("postgraduate", r"\b(ph\.? ?d|post-?graduat\w*|m\.?a\b|m\.?sc|m\.?com|mba|masters?|m\.?tech)\b|स्नातकोत्तर"),
+    ("graduate", r"\b(graduat\w*|b\.?a\b|b\.?sc|b\.?com|b\.?tech|degree)\b|स्नातक"),
+    ("higher_secondary", r"\b(12th|class 12|intermediate|inter pass|higher secondary)\b|12वीं|इंटर"),
+    ("secondary", r"\b(10th|class 10|matric|high school|secondary)\b|10वीं|हाईस्कूल"),
+    ("primary", r"\b(5th|class 5|primary)\b|प्राथमिक"),
+    ("none", r"\b(illiterate|never (went to|attended) school|anpadh|unpadh)\b|अनपढ़|निरक्षर"),
+]
+
+
+def _count(word: str) -> int:
+    return int(word) if word.isdigit() else _COUNT_WORDS.get(word, 0)
+
+
+def _extract_family(t: str, low: str, out: Dict[str, Any]) -> None:
+    """Daughters / children, pregnancy, education, labour card, a death or a marriage in the family."""
+    m = re.search(_NUM + r"\s*(daughters?|betiy[aā]n?|beti|ladkiy[aā]n|बेटियाँ|बेटियां|बेटी|लड़कियाँ|लड़कियां)", low)
+    if m:
+        out["girl_children"] = _count(m.group(1))
+    elif re.search(r"\b(a|my|one|ek)\s+(daughter|beti)\b|एक बेटी|मेरी बेटी", low):
+        out["girl_children"] = 1
+    m = re.search(_NUM + r"\s*(children|kids|bachch?e|bacche|बच्चे|बच्चों|संतान)", low)
+    if m:
+        out["children"] = _count(m.group(1))
+    sons = re.search(_NUM + r"\s*(sons?|bete|बेटे)\b", low)
+    if "girl_children" in out and "children" not in out:
+        out["children"] = out["girl_children"] + (_count(sons.group(1)) if sons else 0)
+    if re.search(r"\b(no children|no kids|koi bachcha nahi)\b|कोई बच्चा नहीं|संतान नहीं", low):
+        out["children"], out["girl_children"] = 0, 0
+    if re.search(r"\b(pregnant|garbhvati|garbhwati|expecting a baby)\b|गर्भवती|गर्भ से", low):
+        out["pregnant"] = True
+    for level, pat in EDUCATION_WORDS:
+        if re.search(pat, low):
+            out["education"] = level
+            break
+    if re.search(r"\b(labou?r card|shramik card|bocw|registered (construction )?worker|e-?shram)\b|श्रमिक कार्ड|"
+                 r"लेबर कार्ड|ई-श्रम", low):
+        out["labour_card"] = not re.search(r"(no|nahi|नहीं)\s+(labou?r|shramik)|(card|कार्ड)\s*(nahi|नहीं)", low)
+    if re.search(r"\b(died|passed away|death of|expired|guzar gay\w*|mrityu|maut)\b|मृत्यु|गुज़र गए|गुजर गए|देहांत|"
+                 r"निधन|मौत", low):
+        out["family_death"] = True
+    if re.search(r"\b(daughter'?s? (marriage|wedding)|beti ki shaadi|shaadi (hone|karni)|marriage (is )?(coming|planned))"
+                 r"\b|बेटी की शादी|शादी होने वाली|विवाह होने", low):
+        out["marriage_planned"] = True
 
 
 YES = re.compile(r"^\s*(yes|y|haan|ha|han|haa|ji|ji haan|hai|hain|है|हाँ|हां|जी|जी हाँ|bilkul)(?![\w\u0900-\u097F])", re.I)
@@ -156,7 +212,24 @@ def answer_followup(text: str, fld: str) -> Dict[str, Any]:
         if fld == "marital_status" and re.search(r"\b(no|nahi|single)\b", low):
             return {"marital_status": "never_married"}
         return {}
-    if fld in ("bpl", "disability", "minority"):
+    if fld == "education":
+        for level, pat in EDUCATION_WORDS:
+            if re.search(pat, low):
+                return {"education": level}
+        if NO.search(low):
+            return {"education": "none"}
+        return {}
+    if fld in ("children", "girl_children"):
+        m = re.search(_NUM, low)
+        if NO.search(low):
+            return {fld: 0}
+        if m:
+            return {fld: _count(m.group(1))}
+        if YES.search(low):
+            return {fld: 1}
+        return {}
+    if fld in ("bpl", "disability", "minority", "pregnant", "labour_card", "family_death", "marriage_planned",
+               "ex_serviceman"):
         if NO.search(low):
             return {fld: False}
         if YES.search(low):
@@ -194,7 +267,9 @@ def _llm_extract(llm: LLM, text: str) -> Dict[str, Any]:
         "occupation = one word like farmer, student, labourer, street_vendor, artisan, entrepreneur.\n"
         "education = none|primary|secondary|higher_secondary|graduate|postgraduate (highest completed); "
         "pregnant, ex_serviceman = booleans; children, girl_children = counts of the person's children; "
-        "ration_card = AAY (Antyodaya) | PHH (priority household) | NPHH | none.\n"
+        "ration_card = AAY (Antyodaya) | PHH (priority household) | NPHH | none; "
+        "labour_card = registered with the labour / construction workers' board; family_death = an earning family "
+        "member died; marriage_planned = a (daughter's) marriage is coming up (all booleans).\n"
         "If land is given in bigha, omit land_acres (bigha size differs by state; we convert it ourselves).\n"
         "Omit anything not stated. Never include names, phone numbers or ID numbers.\n\n"
         f"Message: {text}"

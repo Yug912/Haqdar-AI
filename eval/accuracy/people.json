@@ -1,0 +1,970 @@
+[
+ {
+  "id": "sunita",
+  "desc": "Sunita: 42, widow, farm labourer, UP, BPL, two daughters",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "wpup": "eligible",
+   "ignwps": "eligible",
+   "nfbsup": "maybe",
+   "mgnrega": "eligible",
+   "pmjjby": "eligible",
+   "apy": "no",
+   "pm-kisan": "no",
+   "jpsky": "not_eligible",
+   "kvsy": "not_eligible",
+   "msvy": "not_eligible",
+   "dtlfas": "not_eligible",
+   "ddskpdfs": "no",
+   "pdfwc": "no",
+   "rf": "no",
+   "jrfst": "no",
+   "jrfshss": "no",
+   "inspire-ff": "no"
+  },
+  "why": "widow pensions (UP + central, 40-79 BPL); NFBS needs a death of the earner (not stated); APY is 18-40; research fellowships and marriage grants for registered workers don't fit"
+ },
+ {
+  "id": "sunita-death",
+  "desc": "Sunita, and her husband (the only earner) died this year",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2,
+   "family_death": true
+  },
+  "expect": {
+   "nfbsup": "eligible",
+   "wpup": "eligible"
+  },
+  "why": "NFBS: BPL, 18-60, family income ≤ ₹56,450, death of the only earner"
+ },
+ {
+  "id": "sunita-nodeath",
+  "desc": "Sunita, no recent death in the family",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2,
+   "family_death": false
+  },
+  "expect": {
+   "nfbsup": "no"
+  },
+  "why": "NFBS is paid only after the earner's death"
+ },
+ {
+  "id": "sunita-60",
+  "desc": "Sunita at 61",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 61,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "nfbsup": "no",
+   "pmjjby": "no",
+   "ignwps": "eligible",
+   "upoaps": "eligible"
+  },
+  "why": "NFBS stops at 60, PMJJBY at 50; UP old age pension from 60 with income ≤ ₹56,460"
+ },
+ {
+  "id": "sunita-80",
+  "desc": "Sunita at 80",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 80,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "ignwps": "no",
+   "wpup": "eligible"
+  },
+  "why": "IGNWPS is for 40-79"
+ },
+ {
+  "id": "sunita-rich",
+  "desc": "Sunita with family income ₹3 lakh, no BPL card",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": false,
+   "annual_income": 300000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "wpup": "no",
+   "ignwps": "no",
+   "nfbsup": "no"
+  },
+  "why": "UP widow pension: income ≤ ₹2 lakh; IGNWPS and NFBS need BPL"
+ },
+ {
+  "id": "sunita-bihar",
+  "desc": "Sunita living in Bihar",
+  "profile": {
+   "state": "Bihar",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "wpup": "no",
+   "ksy": "no",
+   "ignwps": "eligible"
+  },
+  "why": "UP schemes are for UP residents; IGNWPS is central"
+ },
+ {
+  "id": "sunita-married",
+  "desc": "Same woman, husband alive",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "married",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 2,
+   "children": 2
+  },
+  "expect": {
+   "wpup": "no",
+   "ignwps": "no"
+  },
+  "why": "widow pensions need widowhood"
+ },
+ {
+  "id": "sunita-nodaughter",
+  "desc": "Sunita with no daughters",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 42,
+   "gender": "female",
+   "marital_status": "widowed",
+   "occupation": "labourer",
+   "bpl": true,
+   "annual_income": 48000,
+   "residence": "rural",
+   "social_category": "OBC",
+   "girl_children": 0,
+   "children": 0
+  },
+  "expect": {
+   "ksy": "no",
+   "ssy": "no"
+  },
+  "why": "Kanya Sumangala and Sukanya Samriddhi are for girls"
+ },
+ {
+  "id": "sunita-thin",
+  "desc": "Only: 'I am a widow'",
+  "profile": {
+   "gender": "female",
+   "marital_status": "widowed"
+  },
+  "expect": {
+   "wpup": "maybe",
+   "ignwps": "maybe",
+   "pm-kisan": "not_eligible"
+  },
+  "why": "state, age and income unknown: ask"
+ },
+ {
+  "id": "ravi",
+  "desc": "Ravi: 19, SC student in Bihar, family income ₹1.2 lakh",
+  "profile": {
+   "state": "Bihar",
+   "age": 19,
+   "gender": "male",
+   "occupation": "student",
+   "social_category": "SC",
+   "annual_income": 120000,
+   "marital_status": "never_married"
+  },
+  "expect": {
+   "nmmss": "no",
+   "ignwps": "no",
+   "pm-kisan": "no",
+   "pmmvy": "no",
+   "ddskpdfs": "no",
+   "rf": "no",
+   "pgspcscstc": "not_eligible"
+  },
+  "why": "NMMSS is for class 9-12 (≤18); post-graduate scholarships need a degree first; no postdoc for a student"
+ },
+ {
+  "id": "ravi-17",
+  "desc": "Ravi at 17, in class 11",
+  "profile": {
+   "state": "Bihar",
+   "age": 17,
+   "gender": "male",
+   "occupation": "student",
+   "social_category": "SC",
+   "annual_income": 120000,
+   "marital_status": "never_married"
+  },
+  "expect": {
+   "nmmss": "not_no"
+  },
+  "why": "NMMSS covers class 9-12, income ≤ ₹3.5 lakh"
+ },
+ {
+  "id": "ravi-graduate",
+  "desc": "Ravi at 23 with a degree, applying for a master's",
+  "profile": {
+   "state": "Bihar",
+   "age": 23,
+   "gender": "male",
+   "occupation": "student",
+   "social_category": "SC",
+   "annual_income": 120000,
+   "marital_status": "never_married",
+   "education": "graduate"
+  },
+  "expect": {
+   "pgspcscstc": "not_no"
+  },
+  "why": "PG scholarship for SC/ST students after graduation"
+ },
+ {
+  "id": "ravi-rich",
+  "desc": "Ravi with family income ₹6 lakh, age 16",
+  "profile": {
+   "state": "Bihar",
+   "age": 16,
+   "gender": "male",
+   "occupation": "student",
+   "social_category": "SC",
+   "annual_income": 600000,
+   "marital_status": "never_married"
+  },
+  "expect": {
+   "nmmss": "no"
+  },
+  "why": "NMMSS income limit ₹3.5 lakh"
+ },
+ {
+  "id": "lakshmi",
+  "desc": "Lakshmi: 65, widow in Tamil Nadu, no income, BPL",
+  "profile": {
+   "state": "Tamil Nadu",
+   "age": 65,
+   "gender": "female",
+   "marital_status": "widowed",
+   "annual_income": 0,
+   "bpl": true,
+   "occupation": "unemployed"
+  },
+  "expect": {
+   "ignwps": "eligible",
+   "wpup": "no",
+   "apy": "no",
+   "pmjjby": "no",
+   "pmsby": "eligible",
+   "pm-kisan": "no",
+   "pmmvy": "not_eligible"
+  },
+  "why": "IGNWPS (40-79, BPL); APY 18-40; PMJJBY 18-50; PMSBY 18-70"
+ },
+ {
+  "id": "lakshmi-82",
+  "desc": "Lakshmi at 82",
+  "profile": {
+   "state": "Tamil Nadu",
+   "age": 82,
+   "gender": "female",
+   "marital_status": "widowed",
+   "annual_income": 0,
+   "bpl": true,
+   "occupation": "unemployed"
+  },
+  "expect": {
+   "ignwps": "no",
+   "pmsby": "no"
+  },
+  "why": "IGNWPS stops at 79, PMSBY at 70"
+ },
+ {
+  "id": "imran",
+  "desc": "Imran: 35, construction worker in Delhi, income ₹1.8 lakh",
+  "profile": {
+   "state": "Delhi",
+   "age": 35,
+   "gender": "male",
+   "occupation": "construction_worker",
+   "annual_income": 180000,
+   "marital_status": "married",
+   "minority": true,
+   "residence": "urban"
+  },
+  "expect": {
+   "apy": "eligible",
+   "pmjjby": "eligible",
+   "pmsby": "eligible",
+   "ignwps": "no",
+   "pm-svanidhi": "no",
+   "mgnrega": "no",
+   "pm-kisan": "no",
+   "pmmvy": "no",
+   "jpsky": "no",
+   "ddskpdfs": "no"
+  },
+  "why": "APY 18-40, PMJJBY 18-50; MGNREGA is rural; UP worker schemes are for UP"
+ },
+ {
+  "id": "imran-up",
+  "desc": "Imran in UP, not registered with the labour board",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 35,
+   "gender": "male",
+   "occupation": "construction_worker",
+   "annual_income": 180000,
+   "marital_status": "married",
+   "minority": true,
+   "residence": "urban",
+   "labour_card": false
+  },
+  "expect": {
+   "jpsky": "no",
+   "dtlfas": "no"
+  },
+  "why": "UP worker schemes need registration with the construction workers' board"
+ },
+ {
+  "id": "imran-up-card",
+  "desc": "Imran in UP with a labour card, no marriage or death in the family",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 35,
+   "gender": "male",
+   "occupation": "construction_worker",
+   "annual_income": 180000,
+   "marital_status": "married",
+   "minority": true,
+   "residence": "urban",
+   "labour_card": true,
+   "marriage_planned": false,
+   "family_death": false
+  },
+  "expect": {
+   "jpsky": "no",
+   "dtlfas": "no"
+  },
+  "why": "Kanyadan is for a daughter's marriage, Mratak Sahayata after a death"
+ },
+ {
+  "id": "geeta",
+  "desc": "Geeta: 24, pregnant, married, rural Rajasthan, BPL",
+  "profile": {
+   "state": "Rajasthan",
+   "age": 24,
+   "gender": "female",
+   "marital_status": "married",
+   "bpl": true,
+   "pregnant": true,
+   "residence": "rural",
+   "annual_income": 70000
+  },
+  "expect": {
+   "pmmvy": "eligible",
+   "mgnrega": "eligible",
+   "pmuy": "eligible",
+   "ignwps": "no",
+   "ksy": "no",
+   "wpup": "no",
+   "ddskpdfs": "not_eligible"
+  },
+  "why": "PMMVY: pregnant, 19+; Ujjwala: adult woman of a BPL household; MGNREGA: rural 18+"
+ },
+ {
+  "id": "geeta-notpregnant",
+  "desc": "Geeta, not pregnant",
+  "profile": {
+   "state": "Rajasthan",
+   "age": 24,
+   "gender": "female",
+   "marital_status": "married",
+   "bpl": true,
+   "pregnant": false,
+   "residence": "rural",
+   "annual_income": 70000
+  },
+  "expect": {
+   "pmmvy": "no"
+  },
+  "why": "PMMVY is for pregnant women"
+ },
+ {
+  "id": "geeta-18",
+  "desc": "Geeta at 18",
+  "profile": {
+   "state": "Rajasthan",
+   "age": 18,
+   "gender": "female",
+   "marital_status": "married",
+   "bpl": true,
+   "pregnant": true,
+   "residence": "rural",
+   "annual_income": 70000
+  },
+  "expect": {
+   "pmmvy": "no"
+  },
+  "why": "PMMVY needs age 19+"
+ },
+ {
+  "id": "geeta-thin",
+  "desc": "Only: 'I am pregnant'",
+  "profile": {
+   "gender": "female",
+   "pregnant": true
+  },
+  "expect": {
+   "pmmvy": "maybe"
+  },
+  "why": "age unknown"
+ },
+ {
+  "id": "farmer",
+  "desc": "45, farmer in UP with 2 acres",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 45,
+   "gender": "male",
+   "occupation": "farmer",
+   "land_acres": 2,
+   "annual_income": 120000
+  },
+  "expect": {
+   "pm-kisan": "eligible",
+   "kcc": "eligible",
+   "pmfby": "eligible",
+   "ignwps": "no",
+   "pm-svanidhi": "no",
+   "pmjjby": "eligible",
+   "apy": "no",
+   "ddskpdfs": "no"
+  },
+  "why": "landholding farmer; KCC and crop insurance for farmers"
+ },
+ {
+  "id": "farmer-noland",
+  "desc": "Farmer with no land in his name",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 45,
+   "gender": "male",
+   "occupation": "farmer",
+   "land_acres": 0,
+   "annual_income": 120000
+  },
+  "expect": {
+   "pm-kisan": "no"
+  },
+  "why": "PM-KISAN needs cultivable land in the family's name"
+ },
+ {
+  "id": "labourer-not-farmer",
+  "desc": "45, agricultural labourer, no land",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 45,
+   "gender": "male",
+   "occupation": "labourer",
+   "land_acres": 0,
+   "annual_income": 120000
+  },
+  "expect": {
+   "pm-kisan": "no",
+   "kcc": "no"
+  },
+  "why": "labourers aren't landholding farmers"
+ },
+ {
+  "id": "dairy",
+  "desc": "38, dairy farmer, Haryana",
+  "profile": {
+   "state": "Haryana",
+   "age": 38,
+   "gender": "male",
+   "occupation": "dairy_farmer"
+  },
+  "expect": {
+   "kcc": "eligible",
+   "pm-svanidhi": "no"
+  },
+  "why": "KCC covers animal husbandry farmers"
+ },
+ {
+  "id": "vendor",
+  "desc": "30, street vendor in Lucknow",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 30,
+   "gender": "male",
+   "occupation": "street_vendor",
+   "residence": "urban",
+   "annual_income": 90000
+  },
+  "expect": {
+   "pm-svanidhi": "eligible",
+   "pm-kisan": "no",
+   "ignwps": "no",
+   "apy": "eligible"
+  },
+  "why": "PM SVANidhi is for street vendors"
+ },
+ {
+  "id": "vendor-woman",
+  "desc": "Woman street vendor, 28",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 28,
+   "gender": "female",
+   "occupation": "street_vendor",
+   "residence": "urban",
+   "annual_income": 90000
+  },
+  "expect": {
+   "pm-svanidhi": "eligible",
+   "sui": "eligible"
+  },
+  "why": "Stand-Up India: women 18+"
+ },
+ {
+  "id": "sui-man-general",
+  "desc": "Man, 30, General, starting a business",
+  "profile": {
+   "age": 30,
+   "gender": "male",
+   "occupation": "entrepreneur",
+   "social_category": "General"
+  },
+  "expect": {
+   "sui": "not_eligible"
+  },
+  "why": "Stand-Up India: men only if SC/ST"
+ },
+ {
+  "id": "researcher",
+  "desc": "34, woman scientist with a PhD, Delhi",
+  "profile": {
+   "state": "Delhi",
+   "age": 34,
+   "gender": "female",
+   "occupation": "researcher",
+   "education": "postgraduate"
+  },
+  "expect": {
+   "pdfwc": "not_no",
+   "ddskpdfs": "not_no",
+   "pm-svanidhi": "no"
+  },
+  "why": "postdoctoral fellowships are for researchers with a PhD"
+ },
+ {
+  "id": "researcher-school",
+  "desc": "34, woman labourer, studied to class 10",
+  "profile": {
+   "state": "Delhi",
+   "age": 34,
+   "gender": "female",
+   "occupation": "labourer",
+   "education": "secondary"
+  },
+  "expect": {
+   "pdfwc": "no",
+   "ddskpdfs": "no",
+   "rf": "no"
+  },
+  "why": "fellowships need research work and a PhD"
+ },
+ {
+  "id": "disabled-up",
+  "desc": "35, person with disability in UP, BPL, income ₹40,000",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 35,
+   "gender": "male",
+   "disability": true,
+   "bpl": true,
+   "annual_income": 40000
+  },
+  "expect": {
+   "dpyup": "eligible",
+   "igndps": "eligible"
+  },
+  "why": "UP Divyang pension (18+, disability, income within the poverty line); IGNDPS (18-79, BPL)"
+ },
+ {
+  "id": "not-disabled",
+  "desc": "35, no disability, UP, BPL",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 35,
+   "gender": "male",
+   "disability": false,
+   "bpl": true,
+   "annual_income": 40000
+  },
+  "expect": {
+   "dpyup": "no",
+   "igndps": "no"
+  },
+  "why": "disability pensions need a disability"
+ },
+ {
+  "id": "disabled-rich",
+  "desc": "Disability, income ₹2 lakh, no BPL card",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 35,
+   "gender": "male",
+   "disability": true,
+   "bpl": false,
+   "annual_income": 200000
+  },
+  "expect": {
+   "dpyup": "no",
+   "igndps": "no"
+  },
+  "why": "income above the poverty-line limit"
+ },
+ {
+  "id": "old-up",
+  "desc": "67, man in UP, BPL, income ₹40,000",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 67,
+   "gender": "male",
+   "annual_income": 40000,
+   "bpl": true
+  },
+  "expect": {
+   "upoaps": "eligible",
+   "ignwps": "no",
+   "pmjjby": "no",
+   "apy": "no"
+  },
+  "why": "UP old age pension from 60"
+ },
+ {
+  "id": "old-up-59",
+  "desc": "59, man in UP",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 59,
+   "gender": "male",
+   "annual_income": 40000,
+   "bpl": true
+  },
+  "expect": {
+   "upoaps": "no"
+  },
+  "why": "UP old age pension from 60"
+ },
+ {
+  "id": "schoolgirl",
+  "desc": "15, SC schoolgirl in UP, income ₹1 lakh",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 15,
+   "gender": "female",
+   "occupation": "student",
+   "annual_income": 100000,
+   "social_category": "SC"
+  },
+  "expect": {
+   "nmmss": "not_no",
+   "pm-kisan": "no",
+   "apy": "no",
+   "pmmvy": "no",
+   "ignwps": "no",
+   "ksy": "eligible"
+  },
+  "why": "school student; Kanya Sumangala supports girls in school phases (income ≤ ₹3 lakh)"
+ },
+ {
+  "id": "schoolgirl-rich",
+  "desc": "Same girl, family income ₹5 lakh",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 15,
+   "gender": "female",
+   "occupation": "student",
+   "annual_income": 500000,
+   "social_category": "SC"
+  },
+  "expect": {
+   "ksy": "no",
+   "nmmss": "no"
+  },
+  "why": "income limits ₹3 lakh / ₹3.5 lakh"
+ },
+ {
+  "id": "young-woman",
+  "desc": "22, female student, UP, income ₹2.5 lakh, General",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 22,
+   "gender": "female",
+   "occupation": "student",
+   "annual_income": 250000,
+   "social_category": "General"
+  },
+  "expect": {
+   "pmuy": "maybe",
+   "apy": "eligible",
+   "pmjjby": "eligible",
+   "pmsby": "eligible",
+   "pm-kisan": "no",
+   "sui": "eligible"
+  },
+  "why": "Ujjwala needs a poor household (not stated)"
+ },
+ {
+  "id": "business-woman",
+  "desc": "28, woman entrepreneur, Delhi, income ₹4 lakh",
+  "profile": {
+   "state": "Delhi",
+   "age": 28,
+   "gender": "female",
+   "occupation": "entrepreneur",
+   "annual_income": 400000
+  },
+  "expect": {
+   "sui": "eligible",
+   "pmmy": "eligible",
+   "pmuy": "maybe",
+   "apy": "eligible",
+   "ksy": "no"
+  },
+  "why": "Mudra for any individual 18+"
+ },
+ {
+  "id": "rural-man",
+  "desc": "40, man in a village, Bihar",
+  "profile": {
+   "state": "Bihar",
+   "age": 40,
+   "gender": "male",
+   "residence": "rural"
+  },
+  "expect": {
+   "mgnrega": "eligible",
+   "pmay-g": "not_no",
+   "pmuy": "no",
+   "ignwps": "no"
+  },
+  "why": "MGNREGA: rural 18+; Ujjwala is for women"
+ },
+ {
+  "id": "urban-man",
+  "desc": "40, man in a city, Bihar",
+  "profile": {
+   "state": "Bihar",
+   "age": 40,
+   "gender": "male",
+   "residence": "urban"
+  },
+  "expect": {
+   "mgnrega": "no",
+   "pmay-g": "no"
+  },
+  "why": "MGNREGA and PMAY-G are rural"
+ },
+ {
+  "id": "teen-boy",
+  "desc": "16, boy, no details",
+  "profile": {
+   "age": 16,
+   "gender": "male"
+  },
+  "expect": {
+   "apy": "no",
+   "pmjjby": "no",
+   "pmsby": "no",
+   "pmegp": "no",
+   "mgnrega": "no"
+  },
+  "why": "all need age 18+"
+ },
+ {
+  "id": "child-girl",
+  "desc": "Girl, 8, UP, income ₹1 lakh",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 8,
+   "gender": "female",
+   "annual_income": 100000
+  },
+  "expect": {
+   "ksy": "eligible",
+   "ssy": "eligible",
+   "apy": "no"
+  },
+  "why": "girl-child schemes; the girl herself is the beneficiary"
+ },
+ {
+  "id": "woman-60-tn",
+  "desc": "Woman, 60, married, Tamil Nadu, BPL",
+  "profile": {
+   "state": "Tamil Nadu",
+   "age": 60,
+   "gender": "female",
+   "marital_status": "married",
+   "bpl": true
+  },
+  "expect": {
+   "ignwps": "no",
+   "pmsby": "eligible"
+  },
+  "why": "not a widow"
+ },
+ {
+  "id": "divorced",
+  "desc": "Divorced woman, 45, UP, BPL",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 45,
+   "gender": "female",
+   "marital_status": "divorced",
+   "bpl": true,
+   "annual_income": 40000
+  },
+  "expect": {
+   "wpup": "no",
+   "ignwps": "no"
+  },
+  "why": "widow pensions are for widows"
+ },
+ {
+  "id": "man-widower",
+  "desc": "Widower, 55, UP, BPL",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 55,
+   "gender": "male",
+   "marital_status": "widowed",
+   "bpl": true,
+   "annual_income": 40000
+  },
+  "expect": {
+   "wpup": "no",
+   "ignwps": "no"
+  },
+  "why": "widow pensions are for women"
+ },
+ {
+  "id": "empty",
+  "desc": "Nothing said yet",
+  "profile": {},
+  "expect": {
+   "wpup": "maybe",
+   "pm-kisan": "maybe",
+   "ignwps": "maybe"
+  },
+  "why": "everything unknown: maybe"
+ },
+ {
+  "id": "pregnant-up-bpl",
+  "desc": "26, pregnant, UP, BPL, rural",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 26,
+   "gender": "female",
+   "pregnant": true,
+   "bpl": true,
+   "residence": "rural",
+   "marital_status": "married"
+  },
+  "expect": {
+   "pmmvy": "eligible",
+   "pmuy": "eligible",
+   "mgnrega": "eligible",
+   "ddskpdfs": "not_eligible"
+  },
+  "why": "maternity and LPG for a BPL household"
+ },
+ {
+  "id": "ngo-trap",
+  "desc": "Anyone: grants to NGOs and award schemes",
+  "profile": {
+   "state": "Uttar Pradesh",
+   "age": 40,
+   "gender": "female",
+   "bpl": true
+  },
+  "expect": {
+   "nwa": "not_eligible",
+   "mdckra": "not_eligible",
+   "natthe": "not_eligible",
+   "larlbas": "not_eligible"
+  },
+  "why": "awards and grants to organisations are not something a person qualifies for by profile"
+ }
+]
