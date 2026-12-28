@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import time
 from typing import Any, Dict, Optional, Tuple
@@ -16,11 +17,12 @@ from backend.core.config import get_settings
 
 
 def cache_key(question: str, lang: str, mode: str, profile: Optional[Dict[str, Any]] = None) -> str:
-    norm = " ".join((question or "").lower().split())
+    # case, spacing and punctuation don't change the question: "PM Kisan kya hai?" == "pm kisan kya hai"
+    norm = " ".join(re.sub(r"[?!.,;:।'\"“”‘’()\[\]-]+", " ", (question or "").lower()).split())
     prof = json.dumps({k: v for k, v in (profile or {}).items() if v is not None}, sort_keys=True,
                       ensure_ascii=False)
     digest = hashlib.sha256(f"{norm}|{lang}|{mode}|{prof}".encode("utf-8")).hexdigest()[:32]
-    return f"haqdar:answer:v2:{digest}"
+    return f"haqdar:answer:v3:{digest}"     # v3: answers after the rule-engine special conditions (Dec 2026)
 
 
 class Cache:

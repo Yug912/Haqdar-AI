@@ -28,11 +28,13 @@ from backend.core.lang import LANGS, detect_lang
 from backend.core.tracing import Trace
 from backend.core.usage import record_query
 from backend.features.household import closing
+from backend.features.scheme_extras import monthly_amount
 from backend.providers.embeddings import Embedder, get_embedder
 from backend.providers.llm import LLM, FakeLLM, get_fast_llm, get_llm
 from backend.providers.reranker import Reranker, get_reranker
 from backend.rag import answer as answer_mod
-from backend.rag import selfcheck
+from backend.rag import rules_answer, selfcheck
+from backend.features.ranking import followup_weights, rank, top3
 from backend.rag.query import rewrite_query
 from backend.rag.search import RetrievalResult, retrieve
 from backend.rag.store import Filters, Store, get_store, tokenize
@@ -87,6 +89,7 @@ class Agent:
     def events(self, message: str, session_id: Optional[str] = None, lang: Optional[str] = None,
                profile: Optional[Dict[str, Any]] = None) -> Iterator[Dict[str, Any]]:
         t_start = time.perf_counter()
+        lang_arg = lang
         record_query()
         session_id = session_id or str(uuid.uuid4())
         trace = Trace("chat", input={"message": message}, session_id=session_id,
@@ -119,6 +122,16 @@ class Agent:
                 prof.update({k: v for k, v in profile.items() if v is not None})
             sp["output"] = prof
 
+        # A short reply that only adds facts ("Uttar Pradesh", "42 saal") continues the last question, even when
+        # the bot asked in its own words rather than through a follow-up card: search with both together.
+        new_facts = {k for k, val in prof.items() if prev_profile.get(k) != val}
+        if (not reply_to_followup and last_question and new_facts and len(message.split()) <= 5
+                and not FIND_CUES.search(message)):
+            reply_to_followup = True
+            ask = f"{last_question} ({message})"
+            if lang_arg not in LANGS and prev_lang:
+                lang = prev_lang
+
         # ROUTE
         with trace.span("route") as sp:
             r = route(ask, self.index, has_pending_followup=bool(pending), llm=self.fast_llm)
@@ -141,13 +154,15 @@ class Agent:
 
         # RULES (find_schemes) or RESOLVE (scheme_question)
         verdicts: List[Verdict] = []
+        schemes_all: List[Dict[str, Any]] = []
         follow_up = None
         filters = Filters(state=prof.get("state"))
         query = ask
         if r.intent == "find_schemes" and self.cfg.use_rules:
             with trace.span("rules") as sp:
-                verdicts = evaluate(prof, self.store.list_schemes(state=prof.get("state")), lang)
-                follow_up = pick_followup(verdicts, lang, asked)
+                schemes_all = self.store.list_schemes(state=prof.get("state"))
+                verdicts = evaluate(prof, schemes_all, lang)
+                follow_up = pick_followup(verdicts, lang, asked, followup_weights(verdicts, schemes_all))
                 # Rules only *exclude*: retrieval searches every scheme not ruled out, and the
                 # eligible/maybe ordering decides the cards. (Cutting to a top-N here drops the right
                 # scheme whenever the profile is still thin.)
@@ -160,6 +175,11 @@ class Agent:
             filters.scheme_ids = r.scheme_ids
             filters.state = None  # the user named it: answer even if it's another state's scheme
 
+        # CARDS FIRST: the rule engine's matches go out before retrieval + the LLM (seconds on the free tier)
+        if verdicts and self.cfg.generate:
+            card_verdicts = self._ranked(verdicts, schemes_all, r.topic, ask)
+            yield {"type": "cards", "schemes": self._cards(card_verdicts, answer_mod.Answer("", lang, []), prof, [])}
+
         # REWRITE (hi / hinglish -> English search query) + RETRIEVE
         with trace.span("rewrite_query") as sp:
             alt = rewrite_query(ask, lang, llm=self.fast_llm)
@@ -169,7 +189,8 @@ class Agent:
             sp["output"] = {"top_score": res.top_score, "reranker": res.reranker,
                             "hits": [(h.slug, h.section, round(h.score, 3)) for h in res.hits]}
 
-        refuse_named = r.named is not None and not r.named_resolved and not self._named_matches(r, res, alt)
+        refuse_named = (r.intent == "scheme_question" and r.named is not None and not r.named_resolved
+                        and not self._named_matches(r, res, alt))
         # The "I don't know" threshold guards open questions. When the scheme was resolved by name, or the
         # rule engine shortlisted it, we already know it exists in official data, so don't refuse on score.
         known_scheme = bool(r.scheme_ids)
@@ -222,20 +243,45 @@ class Agent:
                     yield {"type": "revise", "text": ans.text}
                 sp["output"] = {"ok": check.ok, "faithfulness": check.faithfulness}
 
+        # NEVER "I couldn't find this" WHEN THE RULES FOUND SCHEMES: answer from the rule engine's matches
+        from_rules = False
+        card_hits = res.hits
+        card_verdicts = verdicts
+        if ans.refused and self.cfg.use_rules and self.cfg.generate and prof and not refuse_named:
+            if not verdicts:
+                schemes_all = self.store.list_schemes(state=prof.get("state"))
+                verdicts = evaluate(prof, schemes_all, lang)
+                follow_up = follow_up or pick_followup(verdicts, lang, asked)
+            by_id = {x["id"]: x for x in schemes_all}
+            relevant = rules_answer.topic_filter([v for v in verdicts if v.verdict != "no"], by_id,
+                                                 r.topic or r.named or ask, alt)
+            if relevant:
+                ranked = self._ranked(relevant, schemes_all, None, ask)
+                top = top3(schemes_all, ranked, 3)
+                maybe = [{"slug": v.slug, "name": v.name} for v in ranked if v.verdict == "maybe"]
+                text = rules_answer.build(top, maybe, sum(v.verdict == "maybe" for v in relevant), follow_up, lang,
+                                          r.topic if top else None)
+                ans = answer_mod.Answer(text, lang, [], refused=False)
+                from_rules, card_hits, card_verdicts = True, [], ranked
+        elif verdicts:
+            card_verdicts = self._ranked(verdicts, schemes_all, r.topic, ask)
+
         # CARDS
         self.last_hits = res.hits  # chunks the final answer was generated from (eval judges against these)
-        cards = self._cards(verdicts, ans, prof, res.hits)
+        cards = self._cards(card_verdicts, ans, prof, card_hits)
         if follow_up and cards:
             # Ask about what matters for the schemes on screen first; fall back to the whole list.
             shown = {c["slug"] for c in cards}
-            follow_up = pick_followup([v for v in verdicts if v.slug in shown], lang, asked) or follow_up
+            weights = followup_weights(verdicts, schemes_all) if schemes_all else None
+            follow_up = pick_followup([v for v in verdicts if v.slug in shown], lang, asked, weights) or follow_up
         timings = dict(trace.timings_ms)
         timings.update({f"retrieve_{k}": round(v, 1) for k, v in res.timings_ms.items()})
         timings["total"] = round((time.perf_counter() - t_start) * 1000, 1)
 
         payload = {
             "session_id": session_id, "lang": lang, "intent": r.intent, "profile": prof,
-            "answer": ans.to_dict(), "schemes": cards, "follow_up": follow_up,
+            "answer": {**ans.to_dict(), "source": "rules" if from_rules else "llm"}, "schemes": cards,
+            "follow_up": follow_up,
             "self_check": check.to_dict() if check else None,
             "retrieval": {"mode": res.mode, "top_score": round(res.top_score, 4), "reranker": res.reranker,
                           "hits": [{"slug": h.slug, "section": h.section, "score": round(h.score, 4),
@@ -250,6 +296,19 @@ class Agent:
         trace.end({"answer": ans.text[:500], "refused": ans.refused})  # after the answer is out
 
     # ------------------------------------------------------------------ helpers
+    def _ranked(self, verdicts: List[Verdict], schemes: List[Dict[str, Any]], topic: Optional[str],
+                ask: str) -> List[Verdict]:
+        """Verdicts in "apply for this first" order (features.ranking); a stated need ("vidhwa pension") first."""
+        by_id = {x["id"]: x for x in schemes}
+        live = [v for v in verdicts if v.verdict != "no" and v.scheme_id in by_id]
+        if topic:
+            on_topic = rules_answer.topic_filter(live, by_id, topic)
+            live = on_topic + [v for v in live if v not in on_topic]
+        order = {r.slug: i for i, r in enumerate(rank([(by_id[v.scheme_id], v) for v in live]))}
+        topic_ids = {v.scheme_id for v in rules_answer.topic_filter(live, by_id, topic)} if topic else set()
+        live.sort(key=lambda v: (v.verdict != "eligible", v.scheme_id not in topic_ids, order.get(v.slug, 999)))
+        return live + [v for v in verdicts if v.verdict == "no"]
+
     def _retrieve(self, query: str, filters: Filters, alt_query: Optional[str] = None) -> RetrievalResult:
         return retrieve(query, mode=self.cfg.mode, filters=filters, top_k=self.cfg.top_k, store=self.store,
                         embedder=self.embedder, reranker=self.reranker, alt_query=alt_query)
@@ -316,6 +375,7 @@ class Agent:
                 "source_url": s.get("source_url"), "last_checked": s.get("last_checked"),
                 "verification": s.get("verification"), "benefit_amount": s.get("benefit_amount"),
                 "apply_mode": (s.get("tags") or {}).get("applicationMode") or [],
+                "benefit_monthly": monthly_amount(s), "checks": v.checks if v else [],
                 **closing(s),
             })
         return cards

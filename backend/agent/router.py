@@ -40,6 +40,12 @@ ALIASES: Dict[str, List[str]] = {
     "pmjdy": ["jan dhan", "jandhan", "जन धन", "जनधन"],
     "pm-svanidhi": ["svanidhi", "swanidhi", "स्वनिधि", "street vendor loan", "रेहड़ी"],
     "nfbsup": ["family benefit", "parivarik labh", "पारिवारिक लाभ"],
+    "pmv": ["pm vishwakarma", "vishwakarma yojana", "विश्वकर्मा"],
+    "pmsgmb": ["surya ghar", "muft bijli", "rooftop solar", "सूर्य घर", "मुफ्त बिजली"],
+    "nsap-ignoaps": ["old age pension", "vridha pension", "vriddha pension", "budhapa pension", "वृद्धावस्था पेंशन",
+                     "वृद्धा पेंशन"],
+    "pm-sym": ["shram yogi", "maandhan", "maan-dhan", "श्रम योगी"],
+    "pm-gkay": ["garib kalyan anna", "free ration", "muft rashan", "मुफ्त राशन", "गरीब कल्याण अन्न"],
 }
 
 NAME_GENERIC = STOPWORDS | {"pradhan", "mantri", "pm", "national", "scheme", "yojana", "yojna", "scheme", "india",
@@ -65,12 +71,39 @@ FIND_CUES = re.compile(
     re.I | re.U)
 
 
+# "I need a widow pension": a need, not a question about one named scheme -> find schemes (topic = the need)
+NEED_CUES = re.compile(r"\b(chahiye|chahie|chaiye|chahta|chahti|need|want|looking for|apply karna|milni chahiye|"
+                       r"dila do|dilwa do)\b|चाहिए|चाहता|चाहती|दिला दो|दिलवा दो", re.I)
+PROCESS_CUES = re.compile(r"\b(documents?|dastavez|kagaz|kaise|how|status|kab|when|kitna|kitni|how much|where|kahan|"
+                          r"form|last date|helpline|rejected|reject)\b|दस्तावेज़|दस्तावेज|कागज़|कैसे|कब|कितना|कितनी|कहाँ|"
+                          r"फॉर्म|स्थिति", re.I)
+
+
+GENERIC_NEED_WORDS = {
+    "vidhwa", "vidhva", "widow", "विधवा", "pension", "पेंशन", "vridha", "vriddha", "old", "age", "budhapa", "वृद्धा",
+    "scholarship", "chhatravritti", "छात्रवृत्ति", "loan", "karz", "ghar", "awas", "आवास", "makan", "house", "housing",
+    "beti", "बेटी", "girl", "shaadi", "vivah", "शादी", "marriage", "ilaj", "इलाज", "treatment", "gas", "cylinder",
+    "rashan", "ration", "divyang", "viklang", "दिव्यांग", "disability", "naukri", "rozgar", "job", "garbhvati",
+    "pregnancy", "maternity", "kisan", "farmer", "किसान", "help", "madad", "मदद", "sahayata", "सहायता", "yojana",
+    "yojna", "योजना", "scheme", "schemes", "sarkari", "सरकारी", "mujhe", "मुझे", "chahiye", "चाहिए", "need", "want",
+    "koi", "कोई", "ke", "ki", "ka", "liye", "लिए", "के", "की", "का", "for", "a", "an", "the", "me", "i", "main", "mai",
+    "मैं", "hai", "है", "do", "dila", "दिला", "please", "plz", "aur", "और",
+}
+
+
+def generic_need(text: str) -> bool:
+    """True when every word is a need word ("vidhwa pension chahiye"), i.e. no proper scheme name is given."""
+    toks = [t.lower() for t in tokenize(text or "")]
+    return bool(toks) and all(t in GENERIC_NEED_WORDS for t in toks)
+
+
 @dataclass
 class Route:
     intent: str                              # find_schemes | scheme_question
     scheme_ids: List[int] = field(default_factory=list)
     named: Optional[str] = None              # scheme-like phrase in the question
     named_resolved: bool = True
+    topic: Optional[str] = None              # the need behind a find_schemes question ("vidhwa pension")
 
 
 class SchemeIndex:
@@ -150,11 +183,19 @@ def route(message: str, index: SchemeIndex, has_pending_followup: bool = False,
           llm: Optional[LLM] = None) -> Route:
     ids = index.resolve(message)
     named = named_phrase(message)
+    core = re.sub(r"\([^)]*\)", " ", message)            # "(Uttar Pradesh)" = a follow-up reply appended to it
+    if NEED_CUES.search(core) and not PROCESS_CUES.search(core) and generic_need(named_phrase(core) or core):
+        # "vidhwa pension chahiye" names a need, not one scheme: the rule engine picks the person's schemes
+        # (in UP that's UP's own widow pension, which includes the central IGNWPS share)
+        return Route("find_schemes", topic=named_phrase(core) or core.strip())
     if ids:
         return Route("scheme_question", ids, named, True)
+    if named and NEED_CUES.search(message) and not PROCESS_CUES.search(message):
+        # "mujhe vidhwa pension chahiye": no scheme is called that; the rule engine finds the real ones
+        return Route("find_schemes", topic=named)
     if named:
         return Route("scheme_question", [], named, False)
-    if FIND_CUES.search(message):
+    if FIND_CUES.search(message) or (NEED_CUES.search(message) and not PROCESS_CUES.search(message)):
         return Route("find_schemes")
     if has_pending_followup and len(message.split()) <= 8:
         return Route("find_schemes")  # short reply to our follow-up question

@@ -5,6 +5,8 @@ Below the reranker-score threshold the answer is a fixed refusal, not a guess.
 """
 from __future__ import annotations
 
+from backend.core.text import AbbrevSplitter
+
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterator, List, Optional
@@ -126,7 +128,7 @@ def should_refuse(hits: List[Hit], top_score: float, threshold: float) -> bool:
 
 
 # Sentence ends, including ones glued to the next sentence ("...process.Select the...").
-_SENT = re.compile(r"(?<=[.?!।])\s*(?=[A-Z\u0900-\u097F])|(?<=[.?!।])\s+")
+_SENT = AbbrevSplitter(re.compile(r"(?<=[.?!।])\s*(?=[A-Z\u0900-\u097F])|(?<=[.?!।])\s+"))
 
 
 def extractive_answer(question: str, hits: List[Hit], lang: str) -> str:
